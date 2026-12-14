@@ -16,6 +16,20 @@ let sysMsgHandler: { [filename: string]: any } = {};
 let timeoutUtil: RpcTimeoutUtil = null as any;
 let errStack = false;
 
+// serverType -> remote 文件 -> 方法
+type RpcService<T> = Record<string, Record<string, T>>;
+type RpcTree<T> = Record<string, RpcService<T>>;
+type RpcMethod = (...args: any[]) => Promise<any> | undefined;
+
+interface RpcProxies {
+    request?: Rpc;
+    notify?: Rpc;
+    sysRequest?: MyDogSysRpc;
+    sysNotify?: MyDogSysRpc;
+}
+
+const proxyCache = new Map<string, RpcProxies>();
+
 
 const enum e_awaitRpcErrType {
     timeout = "rpc_timeout",
@@ -28,6 +42,7 @@ const enum e_awaitRpcErrType {
  */
 export function init(_app: Application) {
     app = _app;
+    proxyCache.clear();
     timeoutUtil = new RpcTimeoutUtil()
     new rpc_create();
 }
@@ -86,10 +101,8 @@ export async function handleMsgAwait(sid: string, bufAll: Buffer) {
  * rpc structure
  */
 class rpc_create {
-    private toId: string = "";
-    private notify: boolean = false;
-    private userRpcObj: Rpc = {};
-    private sysRpcObj: MyDogSysRpc = {} as any;
+    private readonly userCommands: RpcTree<IRpcCmd> = {};
+    private readonly sysCommands: RpcTree<IRpcCmd> = {};
 
     constructor() {
         this.loadRemoteMethod();
@@ -99,7 +112,6 @@ class rpc_create {
     loadRemoteMethod() {
         let self = this;
         app.rpc = this.rpcFunc.bind(this);
-        let tmp_rpc_obj = this.userRpcObj as any;
         let dirName = path.join(app.base, define.some_config.File_Dir.Servers);
         let exists = fs.existsSync(dirName);
         if (!exists) {
@@ -115,7 +127,7 @@ class rpc_create {
             let exists = fs.existsSync(remoteDirName);
             if (exists) {
                 if (needRpc) {
-                    tmp_rpc_obj[serverName] = {};
+                    self.userCommands[serverName] = {};
                 }
                 fs.readdirSync(remoteDirName).forEach(function (fileName) {
                     if (!fileName.endsWith(".js")) {
@@ -125,7 +137,7 @@ class rpc_create {
                     let remote = require(path.join(remoteDirName, fileName));
                     if (remote.default && typeof remote.default === "function") {
                         if (needRpc) {
-                            tmp_rpc_obj[serverName][fileBasename] = self.initFunc(0, serverName, fileBasename, remote.default.prototype, Object.getOwnPropertyNames(remote.default.prototype));
+                            self.userCommands[serverName][fileBasename] = self.collectMethods(0, serverName, fileBasename, remote.default.prototype);
                         }
                         if (serverName === app.serverType) {
                             thisSvrHandler.push({ "filename": fileBasename, "con": remote.default });
@@ -142,7 +154,6 @@ class rpc_create {
     loadSysRemoteMethod() {
         let self = this;
         app.sysRpc = this.sysRpcFunc.bind(this);
-        let tmp_rpc_obj = this.sysRpcObj as any;
         let dirName = path.join(__dirname, "../sysRpc");
         let exists = fs.existsSync(dirName);
         if (!exists) {
@@ -152,13 +163,10 @@ class rpc_create {
 
         const meServerName = app.frontend ? "frontend" : "backend";
         fs.readdirSync(dirName).forEach(function (serverName) {
-            let needRpc = true;
             let remoteDirName = path.join(dirName, serverName);
             let exists = fs.existsSync(remoteDirName);
             if (exists) {
-                if (needRpc) {
-                    tmp_rpc_obj[serverName] = {};
-                }
+                self.sysCommands[serverName] = {};
                 fs.readdirSync(remoteDirName).forEach(function (fileName) {
                     if (!fileName.endsWith(".js")) {
                         return;
@@ -166,9 +174,7 @@ class rpc_create {
                     let fileBasename = path.basename(fileName, '.js');
                     let remote = require(path.join(remoteDirName, fileName));
                     if (remote.default && typeof remote.default === "function") {
-                        if (needRpc) {
-                            tmp_rpc_obj[serverName][fileBasename] = self.initFunc(1, serverName, fileBasename, remote.default.prototype, Object.getOwnPropertyNames(remote.default.prototype));
-                        }
+                        self.sysCommands[serverName][fileBasename] = self.collectMethods(1, serverName, fileBasename, remote.default.prototype);
                         if (serverName === meServerName) {
                             thisSvrHandler.push({ "filename": fileBasename, "con": remote.default });
                         }
@@ -181,38 +187,75 @@ class rpc_create {
         }
     }
 
-    rpcFunc(serverId: string, notify = false) {
-        this.toId = serverId;
-        this.notify = notify;
-        return this.userRpcObj;
-    }
-
-    sysRpcFunc(serverId: string, notify = false) {
-        this.toId = serverId;
-        this.notify = notify;
-        return this.sysRpcObj;
-    }
-
-    initFunc(isSys: number, serverType: string, filename: string, func: any, funcFields: string[]) {
-        let res: { [method: string]: Function } = {};
-        for (let field of funcFields) {
-            if (field !== "constructor" && typeof func[field] === "function") {
-                res[field] = this.proxyCb({
-                    isSys,
-                    "serverType": serverType,
-                    "file_method": filename + "." + field,
-                });
+    // 启动时只收集命令，所有目标服共享这些描述。
+    private collectMethods(isSys: number, serverType: string, filename: string, proto: any) {
+        const methods: Record<string, IRpcCmd> = {};
+        for (const field of Object.getOwnPropertyNames(proto)) {
+            if (field !== "constructor" && typeof proto[field] === "function") {
+                methods[field] = { isSys, serverType, file_method: filename + "." + field };
             }
         }
-        return res;
+        return methods;
     }
 
-    proxyCb(cmd: IRpcCmd) {
-        let self = this;
-        let func = function (...args: any[]): Promise<any> | undefined {
-            return self.send(self.toId, self.notify, cmd, args);
+    rpcFunc(serverId: string, notify = false): Rpc {
+        const proxies = this.getProxies(serverId);
+        const key = notify ? "notify" : "request";
+        if (!proxies[key]) {
+            proxies[key] = this.createProxy<Rpc>(this.userCommands, serverId, notify);
         }
-        return func;
+        return proxies[key];
+    }
+
+    sysRpcFunc(serverId: string, notify = false): MyDogSysRpc {
+        const proxies = this.getProxies(serverId);
+        const key = notify ? "sysNotify" : "sysRequest";
+        if (!proxies[key]) {
+            proxies[key] = this.createProxy<MyDogSysRpc>(this.sysCommands, serverId, notify);
+        }
+        return proxies[key];
+    }
+
+    private getProxies(serverId: string): RpcProxies {
+        let proxies = proxyCache.get(serverId);
+        if (!proxies) {
+            proxies = {};
+            // 未注册的目标仍可走离线消息队列，避免永久缓存临时 ID。
+            if (serverId === "*" || serverId === app.serverId || app.getServerById(serverId)) {
+                proxyCache.set(serverId, proxies);
+            }
+        }
+        return proxies;
+    }
+
+    private createProxy<T>(commands: RpcTree<IRpcCmd>, serverId: string, notify: boolean): T {
+        const proxy: RpcTree<RpcMethod> = {};
+        for (const [serverType, files] of Object.entries(commands)) {
+            // 首次访问某类服务时才绑定该类型的方法，之后直接读取已绑定的对象。
+            Object.defineProperty(proxy, serverType, {
+                enumerable: true,
+                configurable: true,
+                get: () => {
+                    const service = this.bindService(files, serverId, notify);
+                    Object.defineProperty(proxy, serverType, { value: service, enumerable: true });
+                    return service;
+                }
+            });
+        }
+        return proxy as T;
+    }
+
+    private bindService(files: RpcService<IRpcCmd>, serverId: string, notify: boolean): RpcService<RpcMethod> {
+        const service: RpcService<RpcMethod> = {};
+        for (const [file, methods] of Object.entries(files)) {
+            const remote: Record<string, RpcMethod> = {};
+            for (const [method, cmd] of Object.entries(methods)) {
+                // 固定目标和调用方式，嵌套调用或跨 await 保存方法都不会改变它们。
+                remote[method] = (...args) => this.send(serverId, notify, cmd, args);
+            }
+            service[file] = remote;
+        }
+        return service;
     }
 
     send(sid: string, notify: boolean, cmd: IRpcCmd, args: any[]): Promise<any> | undefined {

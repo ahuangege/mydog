@@ -192,7 +192,6 @@ let processArgs = function (app: Application, args: I_startArg) {
                 if (one.id === app.serverId) {
                     serverConfig = JSON.parse(JSON.stringify(one));
                     serverConfig.serverType = serverType;
-                    app.serverType = serverType;
                     break;
                 }
             }
@@ -220,6 +219,7 @@ let processArgs = function (app: Application, args: I_startArg) {
         }
 
         app.serverInfo = serverConfig;
+        app.serverType = serverConfig.serverType;
         app.frontend = !!serverConfig.frontend;
     }
 };

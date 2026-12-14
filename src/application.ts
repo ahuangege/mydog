@@ -51,10 +51,10 @@ export default class Application extends EventEmitter {
     isMaster = false;
 
     router: { [serverType: string]: (session: Session, cmd: number) => string } = {};                     // Pre-selection when routing messages to the backend
-    rpc: (serverId: string) => Rpc = null as any;                                            // Rpc packaging
+    rpc: (serverId: string, notify?: boolean) => Rpc = null as any;                          // Rpc packaging
     rpcPool: RpcSocketPool = new RpcSocketPool();                                            // Rpc socket pool
 
-    sysRpc: (serverId: string) => MyDogSysRpc = null as any;                                            // Rpc packaging
+    sysRpc: (serverId: string, notify?: boolean) => MyDogSysRpc = null as any;              // Rpc packaging
 
 
     logger: (level: loggerLevel, err: Error | string) => void = function () { };                      // Internal msg log output
