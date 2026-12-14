@@ -1,5 +1,3 @@
-
-
 /** 执行队列排队 */
 export class ExecLineUpUtil {
     private list: Array<() => void> = [];
@@ -9,8 +7,6 @@ export class ExecLineUpUtil {
     private tmpCntList: number[] = [];
 
     constructor(cntPerSecond: number) {
-
-
         const perCnt = Math.floor(cntPerSecond / this.frame);
         this.cntList = new Array(this.frame).fill(perCnt);
 
@@ -22,7 +18,6 @@ export class ExecLineUpUtil {
             this.cntList[idx] += 1;
             left -= 1;
         }
-
 
         this.timer = setInterval(() => {
             this.check();
@@ -43,7 +38,6 @@ export class ExecLineUpUtil {
         }
     }
 
-
     private check() {
         if (this.list.length === 0) {
             return;
@@ -59,11 +53,9 @@ export class ExecLineUpUtil {
         }
     }
 
-
     release() {
         clearInterval(this.timer);
         this.timer = null;
         this.list = [];
     }
-
 }

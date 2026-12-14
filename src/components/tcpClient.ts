@@ -2,7 +2,6 @@
  * tcp client
  */
 
-
 import * as net from "net";
 import { EventEmitter } from "events";
 import { SocketProxy } from "../util/interfaceDefine";
@@ -59,7 +58,7 @@ export class TcpClient extends EventEmitter implements SocketProxy {
         this.socket.end(() => {
             setTimeout(() => {
                 this.socket.destroy();
-            }, 1000)
+            }, 1000);
         });
         this.onClose();
     }

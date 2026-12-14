@@ -17,30 +17,26 @@ export interface SocketProxy extends EventEmitter {
     send(data: Buffer): void;
 }
 
-
 export interface monitor_syncAllServers {
-    "T": number;
-    "all": ServerInfo[]
+    T: number;
+    all: ServerInfo[];
 }
 
 export interface monitor_updateServers {
-    "T": number;
-    "update": ServerInfo[];
-    "del": string[];
+    T: number;
+    update: ServerInfo[];
+    del: string[];
 }
-
 
 /**
  * The message format when the monitor registers with the master
  */
 export interface monitor_reg_master {
-    T: number,
-    serverToken?: string,
-    cliToken?: string,
-    serverInfo: ServerInfo
+    T: number;
+    serverToken?: string;
+    cliToken?: string;
+    serverInfo: ServerInfo;
 }
-
-
 
 /**
  * Internal frame log level
@@ -48,11 +44,8 @@ export interface monitor_reg_master {
 export const enum loggerLevel {
     debug = "debug",
     info = "info",
-    error = "error"
+    error = "error",
 }
-
-
-
 
 /**
  * rpc message-oriented package
@@ -67,15 +60,14 @@ export interface I_rpcMsg {
     err?: number;
 }
 
-
 export interface I_someConfig {
-    "rpc": I_rpcConfig,             // rpc configuration
-    "connector": I_connectorConfig, // Front-end connector connection server configuration
-    "encodeDecode": I_encodeDecodeConfig,   // Codec configuration
-    "ssh": string[],                // ssh configuration
-    "recognizeToken": I_recognizeTokenConfig,    // Authentication key
-    "logger": (level: loggerLevel, msg: string) => void,           // Internal log output
-    "mydogList": () => { "title": string, "value": string }[],      // Custom monitoring
-    "onBeforeExit": () => Promise<void>,       // beforeExit notice
-    "session": I_sessionConfig // backend session  configuration
+    rpc: I_rpcConfig; // rpc configuration
+    connector: I_connectorConfig; // Front-end connector connection server configuration
+    encodeDecode: I_encodeDecodeConfig; // Codec configuration
+    ssh: string[]; // ssh configuration
+    recognizeToken: I_recognizeTokenConfig; // Authentication key
+    logger: (level: loggerLevel, msg: string) => void; // Internal log output
+    mydogList: () => { title: string; value: string }[]; // Custom monitoring
+    onBeforeExit: () => Promise<void>; // beforeExit notice
+    session: I_sessionConfig; // backend session  configuration
 }

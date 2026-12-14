@@ -18,7 +18,6 @@ export class RpcSocketPool {
         delete this.rpcSockets[id];
     }
 
-
     /**
      * Get socket
      */

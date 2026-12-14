@@ -7,9 +7,8 @@ import * as appUtil from "../util/appUtil";
 import * as path from "path";
 import { ExecLineUpUtil } from "../util/execLineUpUtil";
 import { randBetweenInt } from "../util/starter";
-import { ServerInfo } from "../mydog"
+import { ServerInfo } from "../mydog";
 let meFilename = `[${path.basename(__filename, ".js")}.ts]`;
-
 
 let lineUpUtil: ExecLineUpUtil = null as any; // socket 建立排队
 
@@ -28,7 +27,7 @@ export function addRpcClient(app: Application, server: ServerInfo) {
 
     // Only one socket connection is established between the two servers
     if (app.serverId < server.id && !app.noRpcMatrix[appUtil.getNoRpcKey(app.serverType, server.serverType)]) {
-        const oldSocket = rpcClientSockets[server.id]
+        const oldSocket = rpcClientSockets[server.id];
         if (oldSocket && oldSocket.host === server.host && oldSocket.port === server.port) {
             return;
         }
@@ -69,7 +68,6 @@ export class RpcClientSocket {
     private serverToken: string = "";
     private lineUpCb: () => void = null as any;
     private reconnectCnt = 0;
-
 
     constructor(app: Application, server: ServerInfo) {
         this.app = app;
@@ -132,18 +130,19 @@ export class RpcClientSocket {
             self.app.logger(loggerLevel.debug, `${meFilename} connect to rpc server success: ${self.id}`);
 
             // register
-            let registerBuf = Buffer.from(JSON.stringify({
-                "id": self.app.serverId,
-                "serverType": self.app.serverType,
-                "serverToken": self.serverToken
-            }));
+            let registerBuf = Buffer.from(
+                JSON.stringify({
+                    id: self.app.serverId,
+                    serverType: self.app.serverType,
+                    serverToken: self.serverToken,
+                }),
+            );
             let buf = Buffer.allocUnsafe(registerBuf.length + 5);
             buf.writeUInt32BE(registerBuf.length + 1, 0);
             buf.writeUInt8(define.Rpc_Msg.register, 4);
             registerBuf.copy(buf, 5);
             self.socket.send(buf);
             self.sendTimer = setInterval(self.sendInterval.bind(self), self.interval);
-
         };
         let rpcConfig = self.app.someconfig.rpc || {};
         let noDelay = rpcConfig.noDelay === false ? false : true;
@@ -152,7 +151,6 @@ export class RpcClientSocket {
         self.socket.on("close", self.onClose.bind(self));
         self.app.logger(loggerLevel.debug, `${meFilename} try to connect to rpc server: ${self.id}`);
     }
-
 
     private onClose() {
         this.app.rpcPool.removeSocket(this.id);
@@ -189,7 +187,6 @@ export class RpcClientSocket {
             timeDelay = 5000;
         }
         this.heartbeatTimer = setTimeout(() => {
-
             let buf = Buffer.allocUnsafe(5);
             buf.writeUInt32BE(1, 0);
             buf.writeUInt8(define.Rpc_Msg.heartbeat, 4);
@@ -220,7 +217,6 @@ export class RpcClientSocket {
             self.app.logger(loggerLevel.error, `${meFilename} heartbeat timeout, close the rpc socket: ${self.id}`);
             self.socket.close();
         }, define.some_config.Time.Rpc_Heart_Beat_Timeout_Time * 1000);
-
     }
 
     private onData(data: Buffer) {
@@ -298,9 +294,9 @@ export class RpcClientSocket {
             const endBuff = arrLen === 1 ? this.sendArr[0] : Buffer.concat(this.sendArr, this.nowLen);
 
             if (arrLen > 4096) {
-                this.sendArr = [];        // 放弃异常膨胀的数组
+                this.sendArr = []; // 放弃异常膨胀的数组
             } else {
-                this.sendArr.length = 0;  // 正常情况复用
+                this.sendArr.length = 0; // 正常情况复用
             }
             this.nowLen = 0;
 

@@ -4,7 +4,7 @@ import { SocketProxy, loggerLevel } from "../util/interfaceDefine";
 import * as define from "../util/define";
 import { Session } from "../components/session";
 import * as crypto from "crypto";
-import { I_clientManager, I_clientSocket, I_connectorConfig } from "../mydog"
+import { I_clientManager, I_clientSocket, I_connectorConfig } from "../mydog";
 
 let maxLen = 0;
 /**
@@ -13,21 +13,21 @@ let maxLen = 0;
 export class ConnectorTcp {
     public app: Application;
     public clientManager: I_clientManager = null as any;
-    public handshakeBuf: Buffer = null as any;        // Handshake buffer
-    public handshakeBufAll: Buffer = null as any;        // Handshake buffer all
-    public heartbeatBuf: Buffer;        // Heartbeat response buffer
-    public heartbeatTime: number = 0;   // Heartbeat time
+    public handshakeBuf: Buffer = null as any; // Handshake buffer
+    public handshakeBufAll: Buffer = null as any; // Handshake buffer all
+    public heartbeatBuf: Buffer; // Heartbeat response buffer
+    public heartbeatTime: number = 0; // Heartbeat time
     private maxConnectionNum: number = 2000;
     public nowConnectionNum: number = 0;
     public intervalCacheLen = +Infinity;
-    public md5 = "";    // route array md5
+    public md5 = ""; // route array md5
 
     private buckets: Set<ClientSocket>[] = [];
     private bucketIdx = 0;
     private flushIdx = 0;
     private flushTimer: NodeJS.Timeout = null;
 
-    constructor(info: { app: Application, clientManager: I_clientManager, config: I_connectorConfig, startCb: () => void }) {
+    constructor(info: { app: Application; clientManager: I_clientManager; config: I_connectorConfig; startCb: () => void }) {
         this.app = info.app;
         this.clientManager = info.clientManager;
 
@@ -51,12 +51,14 @@ export class ConnectorTcp {
         const flushInterval = Math.floor(interval / this.buckets.length);
         this.flushTimer = setInterval(() => {
             this.flush();
-        }, flushInterval)
+        }, flushInterval);
 
-        setInterval(() => {
-            this.checkBucketsBalance();
-        }, 2 * 60 * 1000)
-
+        setInterval(
+            () => {
+                this.checkBucketsBalance();
+            },
+            2 * 60 * 1000,
+        );
 
         let tmpMaxLen = Number(connectorConfig.intervalCacheLen) || 0;
         if (tmpMaxLen > 0) {
@@ -67,18 +69,17 @@ export class ConnectorTcp {
 
         tcpServer(info.app.serverInfo.clientPort, noDelay, info.startCb, this.newClientCb.bind(this));
 
-
         // Handshake buffer
-        let cipher = crypto.createHash("md5")
+        let cipher = crypto.createHash("md5");
         this.md5 = cipher.update(JSON.stringify(this.app.routeConfig)).digest("hex");
 
-        let routeBuf = Buffer.from(JSON.stringify({ "md5": this.md5, "heartbeat": this.heartbeatTime / 1000 }));
+        let routeBuf = Buffer.from(JSON.stringify({ md5: this.md5, heartbeat: this.heartbeatTime / 1000 }));
         this.handshakeBuf = Buffer.allocUnsafeSlow(routeBuf.length + 5);
         this.handshakeBuf.writeUInt32BE(routeBuf.length + 1, 0);
         this.handshakeBuf.writeUInt8(define.Server_To_Client.handshake, 4);
         routeBuf.copy(this.handshakeBuf, 5);
 
-        let routeBufAll = Buffer.from(JSON.stringify({ "md5": this.md5, "route": this.app.routeConfig, "heartbeat": this.heartbeatTime / 1000 }));
+        let routeBufAll = Buffer.from(JSON.stringify({ md5: this.md5, route: this.app.routeConfig, heartbeat: this.heartbeatTime / 1000 }));
         this.handshakeBufAll = Buffer.allocUnsafeSlow(routeBufAll.length + 5);
         this.handshakeBufAll.writeUInt32BE(routeBufAll.length + 1, 0);
         this.handshakeBufAll.writeUInt8(define.Server_To_Client.handshake, 4);
@@ -116,7 +117,6 @@ export class ConnectorTcp {
         }
         socket.notInBucket = true;
         this.buckets[socket.bucketIdx].delete(socket);
-
     }
 
     flush() {
@@ -130,7 +130,7 @@ export class ConnectorTcp {
         set.clear();
     }
 
-    /** 
+    /**
      * 检测桶平衡， 尽量让每个桶里的客户端数量一致（没有按活跃客户端做平衡，只是简单的假定客户端活跃度一致）
      */
     checkBucketsBalance() {
@@ -182,13 +182,13 @@ export class ConnectorTcp {
 }
 
 class ClientSocket implements I_clientSocket {
-    session: Session = null as any;                         // Session
+    session: Session = null as any; // Session
     remoteAddress: string = "";
     private connector: ConnectorTcp;
     private clientManager: I_clientManager;
-    private socket: SocketProxy;                            // socket
-    private registerTimer: NodeJS.Timeout = null as any;      // Handshake timeout timer
-    private heartbeatTimer: NodeJS.Timeout = null as any;     // Heartbeat timeout timer
+    private socket: SocketProxy; // socket
+    private registerTimer: NodeJS.Timeout = null as any; // Handshake timeout timer
+    private heartbeatTimer: NodeJS.Timeout = null as any; // Heartbeat timeout timer
     private sendArr: Buffer[] = [];
     private intervalCacheLen = 0;
     private nowLen = 0;
@@ -205,9 +205,9 @@ class ClientSocket implements I_clientSocket {
         this.socket = socket;
         this.bucketIdx = connector.getBucketId();
         this.remoteAddress = socket.remoteAddress;
-        this.socket.maxLen = 50;   // Up to 50 byte of data when not registered
-        socket.once('data', this.onRegister.bind(this));
-        socket.on('close', this.onClose.bind(this));
+        this.socket.maxLen = 50; // Up to 50 byte of data when not registered
+        socket.once("data", this.onRegister.bind(this));
+        socket.on("close", this.onClose.bind(this));
         this.registerTimer = setTimeout(() => {
             this.close();
         }, 10000);
@@ -215,7 +215,8 @@ class ClientSocket implements I_clientSocket {
 
     private onRegister(data: Buffer) {
         let type = data.readUInt8(0);
-        if (type === define.Client_To_Server.handshake) {        // shake hands
+        if (type === define.Client_To_Server.handshake) {
+            // shake hands
             this.handshake(data);
         } else {
             this.close();
@@ -227,9 +228,11 @@ class ClientSocket implements I_clientSocket {
      */
     private onData(data: Buffer) {
         let type = data.readUInt8(0);
-        if (type === define.Client_To_Server.msg) {               // Ordinary custom message
+        if (type === define.Client_To_Server.msg) {
+            // Ordinary custom message
             this.clientManager.handleMsg(this, data);
-        } else if (type === define.Client_To_Server.heartbeat) {        // Heartbeat
+        } else if (type === define.Client_To_Server.heartbeat) {
+            // Heartbeat
             this.heartbeat();
             this.heartbeatResponse();
         } else {
@@ -255,11 +258,10 @@ class ClientSocket implements I_clientSocket {
      * shake hands
      */
     private handshake(data: Buffer) {
-        let msg: { "md5": string } = null as any;
+        let msg: { md5: string } = null as any;
         try {
             msg = JSON.parse(data.subarray(1).toString());
-        } catch (e) {
-        }
+        } catch (e) {}
         if (!msg) {
             this.close();
             return;
@@ -274,7 +276,7 @@ class ClientSocket implements I_clientSocket {
         this.heartbeat();
         this.clientManager.addClient(this);
         this.socket.maxLen = maxLen;
-        this.socket.on('data', this.onData.bind(this));
+        this.socket.on("data", this.onData.bind(this));
     }
 
     /**
@@ -330,9 +332,9 @@ class ClientSocket implements I_clientSocket {
             const endBuff = arrLen === 1 ? this.sendArr[0] : Buffer.concat(this.sendArr, this.nowLen);
 
             if (arrLen > 4096) {
-                this.sendArr = [];        // 放弃异常膨胀的数组
+                this.sendArr = []; // 放弃异常膨胀的数组
             } else {
-                this.sendArr.length = 0;  // 正常情况复用
+                this.sendArr.length = 0; // 正常情况复用
             }
             this.nowLen = 0;
 
@@ -345,7 +347,7 @@ class ClientSocket implements I_clientSocket {
      */
     close() {
         this.connector.removeBucket(this);
-        this.sendInterval()
+        this.sendInterval();
         this.socket.close();
     }
 }

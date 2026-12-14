@@ -2,7 +2,6 @@
  * session class. The front-end server represents the client connection, and the back-end server is a copy of some data
  */
 
-
 import { I_clientSocket } from "../mydog";
 import Application from "../application";
 
@@ -13,14 +12,14 @@ export function initSessionApp(_app: Application) {
 }
 
 export class Session {
-    uid: number = 0;                                        // The bound uid, the unique identifier of the player
-    sid: string = "";                                       // Front-end server id
+    uid: number = 0; // The bound uid, the unique identifier of the player
+    sid: string = ""; // Front-end server id
     version = 1;
 
-    private settings: { [key: string]: any } = {};          // user set,get
-    private settingsLocal: { [key: string]: any } = {};     // user set,get（Local, will not sync to backend）
+    private settings: { [key: string]: any } = {}; // user set,get
+    private settingsLocal: { [key: string]: any } = {}; // user set,get（Local, will not sync to backend）
 
-    socket: I_clientSocket = null as any;                   // Player's socket connection
+    socket: I_clientSocket = null as any; // Player's socket connection
 
     expireTime: number = 0; // 过期时间戳
 
@@ -64,21 +63,17 @@ export class Session {
         this.addVersion();
     }
 
-
     setLocal(key: number | string, value: any) {
         this.settingsLocal[key] = value;
     }
-
 
     getLocal(key: number | string) {
         return this.settingsLocal[key];
     }
 
-
     deleteLocal(key: number | string) {
         delete this.settingsLocal[key];
     }
-
 
     /**
      * Close the connection [Note: Front-end call]
@@ -88,7 +83,6 @@ export class Session {
             this.socket.close();
         }
     }
-
 
     /**
      * Get ip
@@ -124,10 +118,10 @@ export class Session {
     }
 
     getSettings() {
-        return { "version": this.version, "settings": this.settings }
+        return { version: this.version, settings: this.settings };
     }
 
-    syncSettings(info: { version: number, settings: { [key: string]: any } }) {
+    syncSettings(info: { version: number; settings: { [key: string]: any } }) {
         if (!info) {
             return;
         }

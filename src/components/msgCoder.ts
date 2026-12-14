@@ -1,6 +1,5 @@
-
 import Application from "../application";
-import * as  define from "../util/define";
+import * as define from "../util/define";
 import { loggerLevel, SocketProxy } from "../util/interfaceDefine";
 import * as path from "path";
 let meFilename = `[${path.basename(__filename, ".js")}.ts]`;
@@ -28,7 +27,8 @@ export function decode(socket: SocketProxy, msg: Buffer) {
                     socket.close();
                     return;
                 }
-                if (msg.length - readLen >= socket.len) { // data coming all
+                if (msg.length - readLen >= socket.len) {
+                    // data coming all
                     socket.emit("data", msg.subarray(readLen, readLen + socket.len));
                     readLen += socket.len;
                     socket.len = 0;
@@ -37,14 +37,13 @@ export function decode(socket: SocketProxy, msg: Buffer) {
                     socket.buffer = Buffer.allocUnsafe(socket.len);
                 }
             }
-        }
-        else if (msg.length - readLen < socket.len)	// data not coming all
+        } else if (msg.length - readLen < socket.len) // data not coming all
         {
             msg.copy(socket.buffer, socket.buffer.length - socket.len, readLen);
-            socket.len -= (msg.length - readLen);
+            socket.len -= msg.length - readLen;
             readLen = msg.length;
-        }
-        else { // data coming all
+        } else {
+            // data coming all
             msg.copy(socket.buffer, socket.buffer.length - socket.len, readLen, readLen + socket.len);
             socket.emit("data", socket.buffer);
             readLen += socket.len;
@@ -55,7 +54,6 @@ export function decode(socket: SocketProxy, msg: Buffer) {
     }
 }
 
-
 /**
  * Part of the internal communication message format
  */
@@ -65,8 +63,7 @@ export function encodeInnerData(data: any) {
     buffer.writeUInt32BE(dataBuf.length, 0);
     dataBuf.copy(buffer, 4);
     return buffer;
-};
-
+}
 
 /**
  *  Back-end server, the message format sent to the front-end server

@@ -1,5 +1,3 @@
-
-
 import * as fs from "fs";
 import * as path from "path";
 import Application from "../application";
@@ -9,8 +7,7 @@ import { encodeRemoteData } from "./msgCoder";
 
 import * as protocol from "../connector/protocol";
 import { Session, initSessionApp } from "./session";
-import { I_encodeDecodeConfig } from "../mydog"
-
+import { I_encodeDecodeConfig } from "../mydog";
 
 export class BackendServer {
     private app: Application;
@@ -46,7 +43,7 @@ export class BackendServer {
 
         setInterval(() => {
             this.checkExpire();
-        }, 1000)
+        }, 1000);
         this.checkExpire();
     }
 
@@ -62,7 +59,7 @@ export class BackendServer {
                 if (!filename.endsWith(".js")) {
                     return;
                 }
-                let name = path.basename(filename, '.js');
+                let name = path.basename(filename, ".js");
                 let handler = require(path.join(dirName, filename));
                 if (handler.default && typeof handler.default === "function") {
                     self.msgHandler[name] = new handler.default(self.app);
@@ -114,12 +111,10 @@ export class BackendServer {
         this.app.filter.afterFilter(cmd, rsp, session);
     }
 
-
-
     /**
      * The back-end server sends a message to the client
      */
-    sendMsgByUidSid(cmd: number, msg: any, uidsid: { "uid": number, "sid": string }[]) {
+    sendMsgByUidSid(cmd: number, msg: any, uidsid: { uid: number; sid: string }[]) {
         if (uidsid.length === 0) {
             return;
         }
@@ -136,7 +131,7 @@ export class BackendServer {
             group.push(one.uid);
         }
         let app = this.app;
-        let msgBuf: { "head": Buffer, "msg": Buffer } = null as any;
+        let msgBuf: { head: Buffer; msg: Buffer } = null as any;
         for (const sid in groups) {
             const socket = app.rpcPool.getSocket(sid);
             if (!socket) {
@@ -155,7 +150,7 @@ export class BackendServer {
      */
     sendMsgByGroup(cmd: number, msg: any, group: { [sid: string]: number[] }) {
         let app = this.app;
-        let msgBuf: { "head": Buffer, "msg": Buffer } = null as any;
+        let msgBuf: { head: Buffer; msg: Buffer } = null as any;
         for (const sid in group) {
             if (!sid) {
                 continue;
@@ -285,13 +280,11 @@ export class BackendServer {
         set.add(session.uid);
     }
 
-
     /** 检测过期 */
     checkExpire() {
-        const nowSeconds = Math.floor(Date.now() / 1000)
+        const nowSeconds = Math.floor(Date.now() / 1000);
         const expireTime = nowSeconds + this.expireSeconds;
         this.expireTime = Math.floor(expireTime / 5) * 5 + 5;
-
 
         for (const [time, set] of this.sessionExpireMap) {
             if (nowSeconds <= time) {

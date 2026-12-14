@@ -4,8 +4,8 @@ import Application from "../../application";
 declare global {
     interface MyDogSysRpc {
         frontend: {
-            sessionRemote: SessionRemote,
-        }
+            sessionRemote: SessionRemote;
+        };
     }
 }
 

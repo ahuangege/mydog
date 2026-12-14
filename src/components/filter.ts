@@ -1,21 +1,19 @@
 import { Session } from "./session";
 
-
 export class Filter {
-    private beforeList: { "before": I_before }[] = [];
-    private afterList: { "after": I_after }[] = [];
-    private globalBeforeList: { "globalBefore": I_globalBefore }[] = [];
+    private beforeList: { before: I_before }[] = [];
+    private afterList: { after: I_after }[] = [];
+    private globalBeforeList: { globalBefore: I_globalBefore }[] = [];
 
-
-    before(filter: { "before": I_before }) {
+    before(filter: { before: I_before }) {
         this.beforeList.push(filter);
     }
 
-    after(filter: { "after": I_after }) {
+    after(filter: { after: I_after }) {
         this.afterList.push(filter);
     }
 
-    globalBefore(filter: { "globalBefore": I_globalBefore }) {
+    globalBefore(filter: { globalBefore: I_globalBefore }) {
         this.globalBeforeList.push(filter);
     }
 
@@ -36,10 +34,9 @@ export class Filter {
                 return;
             }
         }
-
     }
 
-    async globalBeforeFilter(info: { cmd: number, msg: Buffer }, session: Session): Promise<boolean> {
+    async globalBeforeFilter(info: { cmd: number; msg: Buffer }, session: Session): Promise<boolean> {
         for (const one of this.globalBeforeList) {
             const ok = await one.globalBefore(info, session);
             if (!ok) {
@@ -50,15 +47,14 @@ export class Filter {
     }
 }
 
-
 export interface I_before {
-    (cmd: number, msg: any, session: Session): Promise<boolean>
+    (cmd: number, msg: any, session: Session): Promise<boolean>;
 }
 
 export interface I_after {
-    (cmd: number, msg: any, session: Session): Promise<boolean>
+    (cmd: number, msg: any, session: Session): Promise<boolean>;
 }
 
 export interface I_globalBefore {
-    (info: { cmd: number, msg: Buffer }, session: Session): Promise<boolean>
+    (info: { cmd: number; msg: Buffer }, session: Session): Promise<boolean>;
 }

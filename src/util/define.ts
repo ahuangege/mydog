@@ -13,7 +13,7 @@ export let some_config = {
     },
     File_Dir: {
         Servers: "servers",
-        Config: "config/sys"
+        Config: "config/sys",
     },
     Server_Token: "hi,i am inner server",
     Cli_Token: "hi,i am cli",
@@ -22,7 +22,7 @@ export let some_config = {
     intervalCacheLen: 32 * 1024, // 32 KB
     msgFlushInterval: 33,
     master: "master",
-}
+};
 
 /**
  * master to monitor, message type
@@ -40,7 +40,7 @@ export const enum Master_To_Monitor {
 export const enum Monitor_To_Master {
     register = 1,
     heartbeat = 2,
-    cliMsg = 3
+    cliMsg = 3,
 }
 
 /**
@@ -49,7 +49,7 @@ export const enum Monitor_To_Master {
 export const enum Cli_To_Master {
     register = 1,
     heartbeat = 2,
-    cliMsg = 3
+    cliMsg = 3,
 }
 
 /**
@@ -67,16 +67,16 @@ export const enum Client_To_Server {
 export const enum Server_To_Client {
     msg = 1,
     handshake = 2,
-    heartbeatResponse = 3
+    heartbeatResponse = 3,
 }
 
 /**
  * Internal user server message type
  */
 export const enum Rpc_Msg {
-    register = 1,           // registered
-    heartbeat = 2,          // heartbeat
-    clientMsgIn = 4,        // Client message received
-    clientMsgOut = 5,       // Send a message to the client
-    rpcMsgAwait = 6,              // rpc message await
+    register = 1, // registered
+    heartbeat = 2, // heartbeat
+    clientMsgIn = 4, // Client message received
+    clientMsgOut = 5, // Send a message to the client
+    rpcMsgAwait = 6, // rpc message await
 }

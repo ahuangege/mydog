@@ -1,12 +1,9 @@
-
-
 /**
- * 
+ *
  * 官网: https://www.mydog.wiki
  * 版本: 3.0.0
- * 
+ *
  */
-
 
 /**
  * 创建 app
@@ -27,23 +24,21 @@ export let version: string;
  * 两种内置的 connector
  */
 export let connector: {
-
     /**
      * tcp socket
      */
-    Tcp: I_connectorConstructor,
+    Tcp: I_connectorConstructor;
 
     /**
      * websocket
      */
-    Ws: I_connectorConstructor,
-}
+    Ws: I_connectorConstructor;
+};
 
 /**
  * app 类
  */
 export interface Application {
-
     /**
      * app 名字
      */
@@ -136,7 +131,7 @@ export interface Application {
     /**
      * 自定义监控
      */
-    setConfig(key: "mydogList", value: () => { "title": string, "value": string }[]): void;
+    setConfig(key: "mydogList", value: () => { title: string; value: string }[]): void;
     /**
      * 服务器关闭回调
      */
@@ -148,7 +143,7 @@ export interface Application {
     /**
      * 设置键值对
      */
-    set<T = any>(key: string | number, value: T): T
+    set<T = any>(key: string | number, value: T): T;
 
     /**
      * 获取键值对
@@ -180,7 +175,7 @@ export interface Application {
      */
     getSession(uid: number): Session;
 
-    /** 
+    /**
      * 获取所有客户端
      */
     getAllClients(): { [uid: number]: I_clientSocket };
@@ -198,7 +193,7 @@ export interface Application {
     /**
      * 向客户端发送消息 （后端服调用）
      */
-    sendMsgByUidSid(cmd: number, msg: any, uidsid: { "uid": number, "sid": string }[]): void;
+    sendMsgByUidSid(cmd: number, msg: any, uidsid: { uid: number; sid: string }[]): void;
 
     /**
      * 向客户端发送消息 （后端服调用）
@@ -215,17 +210,17 @@ export interface Application {
     /**
      * 消息处理前的一些前置工作
      */
-    before(filter: { "before": (cmd: number, msg: any, session: Session) => Promise<boolean> }): void;
+    before(filter: { before: (cmd: number, msg: any, session: Session) => Promise<boolean> }): void;
 
     /**
      * 消息处理后的一些后置工作
      */
-    after(filter: { "after": (cmd: number, msg: any, session: Session) => Promise<boolean> }): void;
+    after(filter: { after: (cmd: number, msg: any, session: Session) => Promise<boolean> }): void;
 
     /**
      * 消息刚达到网关服时的一些处理
      */
-    globalBefore(filter: { "globalBefore": (info: { cmd: number, msg: Buffer }, session: Session) => Promise<boolean> }): void;
+    globalBefore(filter: { globalBefore: (info: { cmd: number; msg: Buffer }, session: Session) => Promise<boolean> }): void;
 
     /**
      * 添加或更新服务器信息
@@ -236,14 +231,12 @@ export interface Application {
      * 移除服务器
      */
     removeServer(sid: string): void;
-
 }
 
 /**
  * Session 类
  */
 export interface Session {
-
     /**
      * 绑定的 uid
      */
@@ -341,8 +334,7 @@ export interface ServerInfo {
  * rpc 接口
  */
 declare global {
-    interface Rpc {
-    }
+    interface Rpc {}
 }
 
 /**
@@ -352,21 +344,20 @@ export interface I_encodeDecodeConfig {
     /**
      * 协议编码
      */
-    "protoEncode"?: (cmd: number, msg: any) => { "head": Buffer, "msg": Buffer },
+    protoEncode?: (cmd: number, msg: any) => { head: Buffer; msg: Buffer };
     /**
      * 消息编码
      */
-    "msgEncode"?: (cmd: number, msg: any) => Buffer,
+    msgEncode?: (cmd: number, msg: any) => Buffer;
     /**
      * 协议解码
      */
-    "protoDecode"?: (data: Buffer) => { "cmd": number, "msg": Buffer },
+    protoDecode?: (data: Buffer) => { cmd: number; msg: Buffer };
     /**
      * 消息解码
      */
-    "msgDecode"?: (cmd: number, msg: Buffer) => any,
+    msgDecode?: (cmd: number, msg: Buffer) => any;
 }
-
 
 /**
  * connector 配置
@@ -375,41 +366,41 @@ export interface I_connectorConfig {
     /**
      * 自定义connector （默认tcp）
      */
-    "connector"?: I_connectorConstructor,
+    connector?: I_connectorConstructor;
     /**
      * 心跳（秒，默认无）
      */
-    "heartbeat"?: number,
+    heartbeat?: number;
     /**
      * 最大连接数（默认2000）
      */
-    "maxConnectionNum"?: number,
+    maxConnectionNum?: number;
     /**
      * 消息包最大长度（默认 10 MB）
      */
-    "maxLen"?: number
+    maxLen?: number;
     /**
      * 是否开启Nagle算法（默认不开启）
      */
-    "noDelay"?: boolean,
+    noDelay?: boolean;
     /**
      * 消息发送频率（毫秒，默认 33 毫秒）
      */
-    "interval"?: number,
+    interval?: number;
     /**
      * 因为定时发送，为防止单次Buffer申请过大，可配置此值作为立即发送的阈值（默认 32 KB）
      */
-    "intervalCacheLen"?: number,
+    intervalCacheLen?: number;
     /**
      * 客户端连接通知
      */
-    "clientOnCb"?: (session: Session) => void,
+    clientOnCb?: (session: Session) => void;
     /**
      * 客户端离开通知
      */
-    "clientOffCb"?: (session: Session) => void,
+    clientOffCb?: (session: Session) => void;
 
-    [key: string]: any,
+    [key: string]: any;
 }
 
 /**
@@ -419,47 +410,47 @@ export interface I_rpcConfig {
     /**
      * 超时时间（秒，大于 5 则使用，默认 10）
      */
-    "timeout"?: number,
+    timeout?: number;
     /**
      * 消息包最大长度（默认 10 MB）
      */
-    "maxLen"?: number,
+    maxLen?: number;
     /**
      * 消息发送频率（毫秒， 默认 33 毫秒）
      */
-    "interval"?: number | { "default": number, [serverType: string]: number }
+    interval?: number | { default: number; [serverType: string]: number };
     /**
      * 因为固定间隔发送，为防止单次Buffer申请过大，可配置此值作为立即发送的阈值（默认 32 KB）
      */
-    "intervalCacheLen"?: number,
+    intervalCacheLen?: number;
     /**
      * 是否开启Nagle算法（默认不开启）
      */
-    "noDelay"?: boolean,
+    noDelay?: boolean;
     /**
      * 心跳（秒，大于 5 则使用，默认 60）
      */
-    "heartbeat"?: number,
+    heartbeat?: number;
     /**
      * 不建立socket连接的矩阵
      */
-    "noRpcMatrix"?: { [serverType: string]: string[] },
+    noRpcMatrix?: { [serverType: string]: string[] };
     /**
      * rpc 全局消息缓存最大个数（默认 50000）
      */
-    "rpcMsgCacheCount"?: number,
+    rpcMsgCacheCount?: number;
     /**
      * Rpc 全局消息缓存最大字节数（默认 64 MB）
      */
-    "rpcMsgCacheSize"?: number,
+    rpcMsgCacheSize?: number;
     /**
      * rpc socket 建立每秒并发个数（默认 20）
      */
-    "socketPerSecond"?: number,
+    socketPerSecond?: number;
     /**
      * rpc 错误时是否打印原始堆栈 （QPS 过高时会影响性能，可以开发环境开启，生产环境关闭）
      */
-    "errStack"?: boolean
+    errStack?: boolean;
 }
 
 /**
@@ -469,15 +460,15 @@ export interface I_recognizeTokenConfig {
     /**
      * 是否使用内部 monitor -> master 服务发现 （默认使用）
      */
-    "useMonitor"?: boolean,
+    useMonitor?: boolean;
     /**
      * 服务器内部认证密钥
      */
-    "serverToken"?: string,
+    serverToken?: string;
     /**
      * master与cli的认证密钥
      */
-    "cliToken"?: string,
+    cliToken?: string;
 }
 
 /**
@@ -487,31 +478,30 @@ export interface I_sessionConfig {
     /**
      * 不需要同步 session 的后端服务器类型（默认同步。 不同步时只有 uid sid 可用）
      */
-    "noNeedSyncServerTypes"?: string[],
+    noNeedSyncServerTypes?: string[];
     /**
      * 后端 session 缓存时长（秒。 默认 15秒）
      */
-    "expireSeconds"?: number,
+    expireSeconds?: number;
     /**
      * 后端 session 缓存最大个数（默认3000）
      */
-    "maxCacheCount"?: number
+    maxCacheCount?: number;
 }
-
 
 /**
  * 自定义 connector
  */
 export interface I_connectorConstructor {
-    new(info: { app: Application, clientManager: I_clientManager, config: I_connectorConfig, startCb: () => void }): void;
+    new (info: { app: Application; clientManager: I_clientManager; config: I_connectorConfig; startCb: () => void }): void;
 }
 
 /**
  * 客户端socket管理
  */
 export interface I_clientManager {
-    /** 
-     * 将客户端注册到框架中 
+    /**
+     * 将客户端注册到框架中
      */
     addClient(client: I_clientSocket): void;
     /**

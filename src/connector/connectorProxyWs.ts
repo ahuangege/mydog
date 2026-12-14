@@ -8,8 +8,7 @@ import * as https from "https";
 import * as http from "http";
 import { some_config } from "../util/define";
 import * as crypto from "crypto";
-import { I_clientManager, I_clientSocket, I_connectorConfig } from "../mydog"
-
+import { I_clientManager, I_clientSocket, I_connectorConfig } from "../mydog";
 
 let maxLen = 0;
 /**
@@ -18,22 +17,22 @@ let maxLen = 0;
 export class ConnectorWs {
     public app: Application;
     public clientManager: I_clientManager = null as any;
-    public handshakeBuf: Buffer;        // Handshake buffer
-    public handshakeBufAll: Buffer = null as any;        // Handshake buffer all
-    public heartbeatBuf: Buffer;        // Heartbeat response buffer
-    public heartbeatTime: number = 0;   // Heartbeat time
+    public handshakeBuf: Buffer; // Handshake buffer
+    public handshakeBufAll: Buffer = null as any; // Handshake buffer all
+    public heartbeatBuf: Buffer; // Heartbeat response buffer
+    public heartbeatTime: number = 0; // Heartbeat time
     private maxConnectionNum: number = 2000;
     public nowConnectionNum: number = 0;
     public intervalCacheLen = +Infinity;
 
-    public md5 = "";    // route array md5
+    public md5 = ""; // route array md5
 
     private buckets: Set<ClientSocket>[] = [];
     private bucketIdx = 0;
     private flushIdx = 0;
     private flushTimer: NodeJS.Timeout = null;
 
-    constructor(info: { app: Application, clientManager: I_clientManager, config: I_connectorConfig, startCb: () => void }) {
+    constructor(info: { app: Application; clientManager: I_clientManager; config: I_connectorConfig; startCb: () => void }) {
         this.app = info.app;
         this.clientManager = info.clientManager;
 
@@ -41,7 +40,6 @@ export class ConnectorWs {
         for (let idx = 0; idx < bucketCnt; idx++) {
             this.buckets.push(new Set());
         }
-
 
         let connectorConfig = info.config || {};
         maxLen = connectorConfig.maxLen || define.some_config.SocketBufferMaxLen;
@@ -57,12 +55,14 @@ export class ConnectorWs {
         const flushInterval = Math.floor(interval / this.buckets.length);
         this.flushTimer = setInterval(() => {
             this.flush();
-        }, flushInterval)
+        }, flushInterval);
 
-        setInterval(() => {
-            this.checkBucketsBalance();
-        }, 2 * 60 * 1000)
-
+        setInterval(
+            () => {
+                this.checkBucketsBalance();
+            },
+            2 * 60 * 1000,
+        );
 
         let tmpMaxLen = Number(connectorConfig.intervalCacheLen) || 0;
         if (tmpMaxLen > 0) {
@@ -74,16 +74,16 @@ export class ConnectorWs {
         wsServer(info.app.serverInfo.clientPort, connectorConfig, info.startCb, this.newClientCb.bind(this));
 
         // Handshake buffer
-        let cipher = crypto.createHash("md5")
+        let cipher = crypto.createHash("md5");
         this.md5 = cipher.update(JSON.stringify(this.app.routeConfig)).digest("hex");
 
-        let routeBuf = Buffer.from(JSON.stringify({ "md5": this.md5, "heartbeat": this.heartbeatTime / 1000 }));
+        let routeBuf = Buffer.from(JSON.stringify({ md5: this.md5, heartbeat: this.heartbeatTime / 1000 }));
         this.handshakeBuf = Buffer.allocUnsafeSlow(routeBuf.length + 5);
         this.handshakeBuf.writeUInt32BE(routeBuf.length + 1, 0);
         this.handshakeBuf.writeUInt8(define.Server_To_Client.handshake, 4);
         routeBuf.copy(this.handshakeBuf, 5);
 
-        let routeBufAll = Buffer.from(JSON.stringify({ "md5": this.md5, "route": this.app.routeConfig, "heartbeat": this.heartbeatTime / 1000 }));
+        let routeBufAll = Buffer.from(JSON.stringify({ md5: this.md5, route: this.app.routeConfig, heartbeat: this.heartbeatTime / 1000 }));
         this.handshakeBufAll = Buffer.allocUnsafeSlow(routeBufAll.length + 5);
         this.handshakeBufAll.writeUInt32BE(routeBufAll.length + 1, 0);
         this.handshakeBufAll.writeUInt8(define.Server_To_Client.handshake, 4);
@@ -104,7 +104,6 @@ export class ConnectorWs {
         }
     }
 
-
     getBucketId() {
         this.bucketIdx++;
         this.bucketIdx %= this.buckets.length;
@@ -122,7 +121,6 @@ export class ConnectorWs {
         }
         socket.notInBucket = true;
         this.buckets[socket.bucketIdx].delete(socket);
-
     }
 
     flush() {
@@ -136,7 +134,7 @@ export class ConnectorWs {
         set.clear();
     }
 
-    /** 
+    /**
      * 检测桶平衡， 尽量让每个桶里的客户端数量一致（没有按活跃客户端做平衡，只是简单的假定客户端活跃度一致）
      */
     checkBucketsBalance() {
@@ -160,7 +158,6 @@ export class ConnectorWs {
             allNum += list.length;
         }
         const avgNum = Math.ceil(allNum / this.buckets.length);
-
 
         const waitList: ClientSocket[] = [];
         for (let idx = 0; idx < this.buckets.length; idx++) {
@@ -189,13 +186,13 @@ export class ConnectorWs {
 }
 
 class ClientSocket implements I_clientSocket {
-    session: Session = null as any;                         // Session
+    session: Session = null as any; // Session
     remoteAddress: string = "";
     private connector: ConnectorWs;
     private clientManager: I_clientManager;
-    private socket: SocketProxy;                            // socket
-    private registerTimer: NodeJS.Timeout = null as any;      // Handshake timeout timer
-    private heartbeatTimer: NodeJS.Timeout = null as any;     // Heartbeat timeout timer
+    private socket: SocketProxy; // socket
+    private registerTimer: NodeJS.Timeout = null as any; // Handshake timeout timer
+    private heartbeatTimer: NodeJS.Timeout = null as any; // Heartbeat timeout timer
     private sendArr: Buffer[] = [];
     private intervalCacheLen = 0;
     private nowLen = 0;
@@ -213,10 +210,10 @@ class ClientSocket implements I_clientSocket {
         this.bucketIdx = connector.getBucketId();
         this.remoteAddress = socket.remoteAddress;
         if (this.socket.socket._receiver) {
-            this.socket.socket._receiver._maxPayload = 50;   // Up to 50 byte of data when not registered
+            this.socket.socket._receiver._maxPayload = 50; // Up to 50 byte of data when not registered
         }
-        socket.once('data', this.onRegister.bind(this));
-        socket.on('close', this.onClose.bind(this));
+        socket.once("data", this.onRegister.bind(this));
+        socket.on("close", this.onClose.bind(this));
         this.registerTimer = setTimeout(() => {
             this.close();
         }, 10000);
@@ -224,7 +221,8 @@ class ClientSocket implements I_clientSocket {
 
     private onRegister(data: Buffer) {
         let type = data.readUInt8(0);
-        if (type === define.Client_To_Server.handshake) {        // shake hands
+        if (type === define.Client_To_Server.handshake) {
+            // shake hands
             this.handshake(data);
         } else {
             this.close();
@@ -236,9 +234,11 @@ class ClientSocket implements I_clientSocket {
      */
     private onData(data: Buffer) {
         let type = data.readUInt8(0);
-        if (type === define.Client_To_Server.msg) {               // Ordinary custom message
+        if (type === define.Client_To_Server.msg) {
+            // Ordinary custom message
             this.clientManager.handleMsg(this, data);
-        } else if (type === define.Client_To_Server.heartbeat) {        // Heartbeat
+        } else if (type === define.Client_To_Server.heartbeat) {
+            // Heartbeat
             this.heartbeat();
             this.heartbeatResponse();
         } else {
@@ -264,11 +264,10 @@ class ClientSocket implements I_clientSocket {
      * shake hands
      */
     private handshake(data: Buffer) {
-        let msg: { "md5": string } = null as any;
+        let msg: { md5: string } = null as any;
         try {
             msg = JSON.parse(data.subarray(1).toString());
-        } catch (e) {
-        }
+        } catch (e) {}
         if (!msg) {
             this.close();
             return;
@@ -285,7 +284,7 @@ class ClientSocket implements I_clientSocket {
         if (this.socket.socket._receiver) {
             this.socket.socket._receiver._maxPayload = maxLen;
         }
-        this.socket.on('data', this.onData.bind(this));
+        this.socket.on("data", this.onData.bind(this));
         this.clientManager.addClient(this);
     }
 
@@ -322,7 +321,6 @@ class ClientSocket implements I_clientSocket {
         if (msg2) {
             this.sendArr.push(msg2);
             this.nowLen += msg2.length;
-
         }
 
         if (this.nowLen > this.intervalCacheLen) {
@@ -343,9 +341,9 @@ class ClientSocket implements I_clientSocket {
             const endBuff = arrLen === 1 ? this.sendArr[0] : Buffer.concat(this.sendArr, this.nowLen);
 
             if (arrLen > 4096) {
-                this.sendArr = [];        // 放弃异常膨胀的数组
+                this.sendArr = []; // 放弃异常膨胀的数组
             } else {
-                this.sendArr.length = 0;  // 正常情况复用
+                this.sendArr.length = 0; // 正常情况复用
             }
             this.nowLen = 0;
 
@@ -363,22 +361,12 @@ class ClientSocket implements I_clientSocket {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
 /**
  * websocket server
  */
 function wsServer(port: number, config: I_connectorConfig, startCb: () => void, newClientCb: (socket: SocketProxy) => void) {
-    let httpServer = config["ssl"] ? https.createServer({ "cert": config["cert"], "key": config["key"] }) : http.createServer();
-    let server = new ws.Server({ "server": httpServer });
+    let httpServer = config["ssl"] ? https.createServer({ cert: config["cert"], key: config["key"] }) : http.createServer();
+    let server = new ws.Server({ server: httpServer });
     server.on("connection", function (socket, req) {
         newClientCb(new WsSocket(socket, req.connection.remoteAddress as string));
     });
@@ -386,7 +374,7 @@ function wsServer(port: number, config: I_connectorConfig, startCb: () => void, 
         console.log(err);
         process.exit();
     });
-    server.on("close", () => { });
+    server.on("close", () => {});
     httpServer.listen(port, startCb);
 }
 
@@ -455,4 +443,3 @@ class WsSocket extends EventEmitter implements SocketProxy {
         this.onClose();
     }
 }
-

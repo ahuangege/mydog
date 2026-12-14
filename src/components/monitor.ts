@@ -2,7 +2,6 @@
  * After the non-master server is started, it connects to the master server, knows each other, and processes related logic
  */
 
-
 import Application from "../application";
 import { MonitorCli } from "./cliUtil";
 import { TcpClient } from "./tcpClient";
@@ -24,7 +23,6 @@ export function start(_app: Application) {
     }
 }
 
-
 export class monitor_client_proxy {
     private app: Application;
     private socket: SocketProxy = null as any;
@@ -42,11 +40,9 @@ export class monitor_client_proxy {
     private delaySyncTimer: NodeJS.Timeout = null as any; // 延迟比对计时器
     private delayStartTime = 0;
 
-
     constructor(app: Application) {
         this.app = app;
         this.monitorCli = new MonitorCli(app);
-
 
         const rand = randBetweenInt(200, 2000);
         this.doConnect(rand);
@@ -90,7 +86,7 @@ export class monitor_client_proxy {
         let loginInfo: monitor_reg_master = {
             T: define.Monitor_To_Master.register,
             serverInfo: this.app.serverInfo,
-            serverToken: serverToken
+            serverToken: serverToken,
         };
         this.send(loginInfo);
     }
@@ -103,7 +99,7 @@ export class monitor_client_proxy {
             let data: any = JSON.parse(_data.toString());
 
             if (data.T === define.Master_To_Monitor.syncAllServers) {
-                this.syncAllServers((data as monitor_syncAllServers));
+                this.syncAllServers(data as monitor_syncAllServers);
             } else if (data.T === define.Master_To_Monitor.updateServers) {
                 this.updateServers(data as monitor_updateServers);
             } else if (data.T === define.Master_To_Monitor.cliMsg) {
@@ -112,8 +108,7 @@ export class monitor_client_proxy {
                 clearTimeout(this.heartbeatTimeoutTimer);
                 this.heartbeatTimeoutTimer = null as any;
             }
-        }
-        catch (e: any) {
+        } catch (e: any) {
             this.app.logger(loggerLevel.error, e);
         }
     }
@@ -131,7 +126,6 @@ export class monitor_client_proxy {
         this.tmpServersIdMap.clear();
         clearTimeout(this.connectTimeoutTimer);
 
-
         let delayMs = define.some_config.Time.Monitor_Reconnect_Time * 1000 * Math.pow(2, this.reconnectCnt); // 指数退避
         const rand = 0.7 + Math.random() * 0.4;
         delayMs = Math.floor(delayMs * rand); // 随机抖动
@@ -147,11 +141,11 @@ export class monitor_client_proxy {
     private heartbeat() {
         let timeDelay = define.some_config.Time.Monitor_Heart_Beat_Time * 1000 - 5000 + Math.floor(5000 * Math.random());
         this.heartbeatTimer = setTimeout(() => {
-            let heartbeatMsg = { "T": define.Monitor_To_Master.heartbeat };
+            let heartbeatMsg = { T: define.Monitor_To_Master.heartbeat };
             this.send(heartbeatMsg);
             this.heartbeatTimeout();
             this.heartbeat(); // 重新随机抖动发送心跳
-        }, timeDelay)
+        }, timeDelay);
     }
 
     /**
@@ -165,7 +159,7 @@ export class monitor_client_proxy {
         this.heartbeatTimeoutTimer = setTimeout(function () {
             self.app.logger(loggerLevel.error, `${meFilename} heartbeat timeout, close the socket`);
             self.socket.close();
-        }, define.some_config.Time.Monitor_Heart_Beat_Timeout_Time * 1000)
+        }, define.some_config.Time.Monitor_Heart_Beat_Timeout_Time * 1000);
     }
 
     /**
@@ -174,8 +168,6 @@ export class monitor_client_proxy {
     send(msg: any) {
         this.socket.send(encodeInnerData(msg));
     }
-
-
 
     syncAllServers(data: monitor_syncAllServers) {
         this.reconnectCnt = 0;
@@ -204,7 +196,6 @@ export class monitor_client_proxy {
             // 5秒内没有 updateServers 更新，则认为master已同步完毕
             this.checkSyncServers();
         }, 5000);
-
     }
 
     updateServers(data: monitor_updateServers) {

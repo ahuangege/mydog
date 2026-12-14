@@ -9,16 +9,16 @@ import * as msgCoder from "./components/msgCoder";
 import { TcpClient } from "./components/tcpClient";
 import { I_startArg } from "./util/appUtil";
 
-let version = require('../package.json').version;
-let DEFAULT_MASTER_HOST = '127.0.0.1';
+let version = require("../package.json").version;
+let DEFAULT_MASTER_HOST = "127.0.0.1";
 let DEFAULT_MASTER_PORT = 3005;
-let FILEREAD_ERROR = 'Fail to read the file, please check if the application is started legally.';
+let FILEREAD_ERROR = "Fail to read the file, please check if the application is started legally.";
 let waitInterval: NodeJS.Timeout = null as any;
 
 //#region  some class
 class clientProxy {
     reqId: number = 1;
-    reqs: { [reqId: number]: { "cb": Function, "timeOut": NodeJS.Timeout } } = {};
+    reqs: { [reqId: number]: { cb: Function; timeOut: NodeJS.Timeout } } = {};
     socket: TcpClient;
     token: string;
     connect_cb: Function;
@@ -53,7 +53,7 @@ class clientProxy {
         // register
         let loginInfo = {
             T: define.Cli_To_Master.register,
-            cliToken: this.token
+            cliToken: this.token,
         };
         let loginInfo_buf = msgCoder.encodeInnerData(loginInfo);
         this.socket.send(loginInfo_buf);
@@ -69,24 +69,23 @@ class clientProxy {
             let heartBeatMsg_buf = msgCoder.encodeInnerData(heartBeatMsg);
             self.socket.send(heartBeatMsg_buf);
             self.heartbeat();
-        }, define.some_config.Time.Monitor_Heart_Beat_Time * 1000)
+        }, define.some_config.Time.Monitor_Heart_Beat_Time * 1000);
     }
 
     request(msg: any, timeout: number, cb: (err: string, ...args: any[]) => void) {
         let reqId = this.reqId++;
-        let data = { "T": define.Cli_To_Master.cliMsg, "reqId": reqId, "msg": msg };
+        let data = { T: define.Cli_To_Master.cliMsg, reqId: reqId, msg: msg };
         let buf = msgCoder.encodeInnerData(data);
         this.socket.send(buf);
 
         let self = this;
         this.reqs[reqId] = {
-            "cb": cb,
-            "timeOut": setTimeout(function () {
+            cb: cb,
+            timeOut: setTimeout(function () {
                 delete self.reqs[reqId];
                 cb("time out");
-            }, timeout * 1000)
+            }, timeout * 1000),
         };
-
     }
 
     close(needAbort = true) {
@@ -94,7 +93,6 @@ class clientProxy {
         this.socket.close();
     }
 }
-
 
 class Commond {
     private baseName: string = "";
@@ -169,7 +167,7 @@ class Commond {
         }
         let keyDic: { [key: string]: any } = {};
         let otherArr: string[] = [];
-        for (let i = 1; i < argvArr.length;) {
+        for (let i = 1; i < argvArr.length; ) {
             let str = argvArr[i];
             if (!str.startsWith("-")) {
                 otherArr.push(str);
@@ -239,7 +237,7 @@ class Commond {
     private print_help() {
         console.log("");
         console.log(` Version: ${this.ver}`);
-        console.log(" Usage:")
+        console.log(" Usage:");
         let defaultArr: string[][] = [];
         defaultArr.push(["-v", "show the version"]);
         defaultArr.push(["-h", "list the commonds"]);
@@ -285,12 +283,11 @@ class Commond {
                     tmpDes += ` (default: ${one.default})`;
                 }
             }
-            arr.push([one.opt, one.type === "bool" ? "" : `${one.name} [${one.type}]`, tmpDes, one.mustNeed ? "√" : ""])
+            arr.push([one.opt, one.type === "bool" ? "" : `${one.name} [${one.type}]`, tmpDes, one.mustNeed ? "√" : ""]);
         }
         this.printArr(arr);
         console.log("");
     }
-
 
     private printArr(arr: string[][]) {
         let widthArr: number[][] = [];
@@ -316,11 +313,12 @@ class Commond {
             }
             console.log("   ", arr[i].join(""));
         }
-
     }
 
     private getDisplayLength(str: string) {
-        let realLength = 0, len = str.length, charCode = -1;
+        let realLength = 0,
+            len = str.length,
+            charCode = -1;
         for (var i = 0; i < len; i++) {
             charCode = str.charCodeAt(i);
             if (charCode >= 0 && charCode <= 128) {
@@ -328,144 +326,140 @@ class Commond {
             } else {
                 realLength += 2;
             }
-
         }
         return realLength;
     }
 }
 
-
 interface I_commond {
     /** 名称 */
-    "name": string,
+    name: string;
     /** 描述 */
-    "des": string,
+    des: string;
     /** 选项 */
-    "options": I_option[],
+    options: I_option[];
     /** 使用示例 */
-    "usage": string,
+    usage: string;
     /** 回调 */
-    "cb": (opts: any, argv: string[]) => void
+    cb: (opts: any, argv: string[]) => void;
 }
 
 interface I_option {
     /** 关键值（必须以"-"开头） */
-    "opt": string,
+    opt: string;
     /** 名字 */
-    "name": string,
+    name: string;
     /** 描述 */
-    "des": string,
+    des: string;
     /** 是否是必选项 */
-    "mustNeed": boolean,
+    mustNeed: boolean;
     /** 类型 */
-    "type": "bool" | "string" | "number"
+    type: "bool" | "string" | "number";
     /** 默认值 */
-    "default"?: number | string,
+    default?: number | string;
 }
 //#endregion
-
 
 //#region  add commond
 let commond = new Commond();
 commond.setNameVersion("mydog", version);
 
 commond.addCommond({
-    "name": "init",
-    "des": "create a new application",
-    "options": [],
-    "usage": "",
-    "cb": () => {
+    name: "init",
+    des: "create a new application",
+    options: [],
+    usage: "",
+    cb: () => {
         cli_init();
-    }
+    },
 });
 
 commond.addCommond({
-    "name": "start",
-    "des": "start the application",
-    "options": [
-        { "opt": "-e", "name": "env", "des": "the used environment", "mustNeed": false, "type": "string", "default": "development" },
-        { "opt": "-d", "name": "daemon", "des": "enable the daemon start", "mustNeed": false, "type": "bool" },
+    name: "start",
+    des: "start the application",
+    options: [
+        { opt: "-e", name: "env", des: "the used environment", mustNeed: false, type: "string", default: "development" },
+        { opt: "-d", name: "daemon", des: "enable the daemon start", mustNeed: false, type: "bool" },
     ],
-    "usage": "mydog start -e env [serverId-1 ...]",
-    "cb": (opts: I_startArg, argv) => {
+    usage: "mydog start -e env [serverId-1 ...]",
+    cb: (opts: I_startArg, argv) => {
         opts.serverIds = argv;
         cli_start(opts);
-    }
+    },
 });
 
 commond.addCommond({
-    "name": "list",
-    "des": "list the servers",
-    "options": [
-        { "opt": "-h", "name": "host", "des": "master server host", "mustNeed": false, "type": "string", "default": DEFAULT_MASTER_HOST },
-        { "opt": "-p", "name": "port", "des": "master server port", "mustNeed": false, "type": "number", "default": DEFAULT_MASTER_PORT },
-        { "opt": "-t", "name": "token", "des": "cli token", "mustNeed": false, "type": "string", "default": define.some_config.Cli_Token },
-        { "opt": "-i", "name": "interval", "des": "request interval", "mustNeed": false, "type": "number", "default": 5 },
+    name: "list",
+    des: "list the servers",
+    options: [
+        { opt: "-h", name: "host", des: "master server host", mustNeed: false, type: "string", default: DEFAULT_MASTER_HOST },
+        { opt: "-p", name: "port", des: "master server port", mustNeed: false, type: "number", default: DEFAULT_MASTER_PORT },
+        { opt: "-t", name: "token", des: "cli token", mustNeed: false, type: "string", default: define.some_config.Cli_Token },
+        { opt: "-i", name: "interval", des: "request interval", mustNeed: false, type: "number", default: 5 },
     ],
-    "usage": "",
-    "cb": (opts: { "host": string, "port": number, "token": string, "interval": number }) => {
+    usage: "",
+    cb: (opts: { host: string; port: number; token: string; interval: number }) => {
         cli_list(opts);
-    }
+    },
 });
 
 commond.addCommond({
-    "name": "stop",
-    "des": "stop the servers",
-    "options": [
-        { "opt": "-h", "name": "host", "des": "master server host", "mustNeed": false, "type": "string", "default": DEFAULT_MASTER_HOST },
-        { "opt": "-p", "name": "port", "des": "master server port", "mustNeed": false, "type": "number", "default": DEFAULT_MASTER_PORT },
-        { "opt": "-t", "name": "token", "des": "cli token", "mustNeed": false, "type": "string", "default": define.some_config.Cli_Token },
+    name: "stop",
+    des: "stop the servers",
+    options: [
+        { opt: "-h", name: "host", des: "master server host", mustNeed: false, type: "string", default: DEFAULT_MASTER_HOST },
+        { opt: "-p", name: "port", des: "master server port", mustNeed: false, type: "number", default: DEFAULT_MASTER_PORT },
+        { opt: "-t", name: "token", des: "cli token", mustNeed: false, type: "string", default: define.some_config.Cli_Token },
     ],
-    "usage": "",
-    "cb": (opts: { "host": string, "port": number, "token": string }) => {
+    usage: "",
+    cb: (opts: { host: string; port: number; token: string }) => {
         cli_stop(opts);
-    }
+    },
 });
 
 commond.addCommond({
-    "name": "remove",
-    "des": "remove some servers",
-    "options": [
-        { "opt": "-h", "name": "host", "des": "master server host", "mustNeed": false, "type": "string", "default": DEFAULT_MASTER_HOST },
-        { "opt": "-p", "name": "port", "des": "master server port", "mustNeed": false, "type": "number", "default": DEFAULT_MASTER_PORT },
-        { "opt": "-t", "name": "token", "des": "cli token", "mustNeed": false, "type": "string", "default": define.some_config.Cli_Token },
+    name: "remove",
+    des: "remove some servers",
+    options: [
+        { opt: "-h", name: "host", des: "master server host", mustNeed: false, type: "string", default: DEFAULT_MASTER_HOST },
+        { opt: "-p", name: "port", des: "master server port", mustNeed: false, type: "number", default: DEFAULT_MASTER_PORT },
+        { opt: "-t", name: "token", des: "cli token", mustNeed: false, type: "string", default: define.some_config.Cli_Token },
     ],
-    "usage": "mydog remove serverId-1 [serverId-2 ...]",
-    "cb": (opts: { "host": string, "port": number, "token": string, "serverIds": string[] }, argv) => {
+    usage: "mydog remove serverId-1 [serverId-2 ...]",
+    cb: (opts: { host: string; port: number; token: string; serverIds: string[] }, argv) => {
         opts.serverIds = argv;
         cli_remove(opts);
-    }
+    },
 });
 
 commond.addCommond({
-    "name": "removeT",
-    "des": "remove some serverTypes",
-    "options": [
-        { "opt": "-h", "name": "host", "des": "master server host", "mustNeed": false, "type": "string", "default": DEFAULT_MASTER_HOST },
-        { "opt": "-p", "name": "port", "des": "master server port", "mustNeed": false, "type": "number", "default": DEFAULT_MASTER_PORT },
-        { "opt": "-t", "name": "token", "des": "cli token", "mustNeed": false, "type": "string", "default": define.some_config.Cli_Token },
+    name: "removeT",
+    des: "remove some serverTypes",
+    options: [
+        { opt: "-h", name: "host", des: "master server host", mustNeed: false, type: "string", default: DEFAULT_MASTER_HOST },
+        { opt: "-p", name: "port", des: "master server port", mustNeed: false, type: "number", default: DEFAULT_MASTER_PORT },
+        { opt: "-t", name: "token", des: "cli token", mustNeed: false, type: "string", default: define.some_config.Cli_Token },
     ],
-    "usage": "mydog removeT serverType-1 [serverType-2 ...]",
-    "cb": (opts: { "host": string, "port": number, "token": string, "serverTypes": string[] }, argv) => {
+    usage: "mydog removeT serverType-1 [serverType-2 ...]",
+    cb: (opts: { host: string; port: number; token: string; serverTypes: string[] }, argv) => {
         opts.serverTypes = argv;
         cli_removeT(opts);
-    }
+    },
 });
 
 commond.addCommond({
-    "name": "cmd",
-    "des": "build cmd file",
-    "options": [],
-    "usage": "mydog cmd [ts cs ...]",
-    "cb": (opts, argv) => {
+    name: "cmd",
+    des: "build cmd file",
+    options: [],
+    usage: "mydog cmd [ts cs ...]",
+    cb: (opts, argv) => {
         cli_cmd(argv);
-    }
+    },
 });
 
 commond.parse();
 
 //#endregion
-
 
 //#region  some func
 function cli_init() {
@@ -474,26 +468,26 @@ function cli_init() {
         if (empty) {
             createApplicationAt(pathStr);
         } else {
-            confirm('Destination is not empty, continue? (y/n) [no]   ', function (force) {
+            confirm("Destination is not empty, continue? (y/n) [no]   ", function (force) {
                 if (force) {
                     createApplicationAt(pathStr);
                 } else {
-                    abort('[ canceled ]');
+                    abort("[ canceled ]");
                 }
             });
         }
     });
 
     function createApplicationAt(ph: string) {
-        copy(path.join(__dirname, '../template'), ph);
+        copy(path.join(__dirname, "../template"), ph);
 
         function copy(origin: string, target: string) {
             if (!fs.existsSync(origin)) {
-                abort(origin + 'does not exist.');
+                abort(origin + "does not exist.");
             }
             if (!fs.existsSync(target)) {
                 fs.mkdirSync(target);
-                console.log('   create :  ' + target);
+                console.log("   create :  " + target);
             }
             fs.readdir(origin, function (err, datalist) {
                 if (err) {
@@ -504,7 +498,7 @@ function cli_init() {
                     let tCurrent = path.resolve(target, datalist[i]);
                     if (fs.statSync(oCurrent).isFile()) {
                         fs.writeFileSync(tCurrent, fs.readFileSync(oCurrent));
-                        console.log('   create :  ' + tCurrent);
+                        console.log("   create :  " + tCurrent);
                     } else if (fs.statSync(oCurrent).isDirectory()) {
                         copy(oCurrent, tCurrent);
                     }
@@ -515,20 +509,18 @@ function cli_init() {
 
     function emptyDirectory(path: string, fn: (isEmpth: boolean) => void) {
         fs.readdir(path, function (err, files) {
-            if (err && 'ENOENT' !== err.code) {
+            if (err && "ENOENT" !== err.code) {
                 abort(FILEREAD_ERROR);
             }
             fn(!files || !files.length);
         });
     }
-
 }
 
 function cli_start(opts: I_startArg) {
-
-    let absScript = path.resolve(process.cwd(), 'app.js');
+    let absScript = path.resolve(process.cwd(), "app.js");
     if (!fs.existsSync(absScript)) {
-        absScript = path.resolve(process.cwd(), '../dist/app.js');
+        absScript = path.resolve(process.cwd(), "../dist/app.js");
         if (!fs.existsSync(absScript)) {
             abort("  ->  Not find the script: " + absScript);
         }
@@ -536,7 +528,7 @@ function cli_start(opts: I_startArg) {
     opts.env = opts.env || "development";
     opts.daemon = !!opts.daemon;
     if (opts.serverIds.length === 0) {
-        startSvr([absScript, 'env=' + opts.env, "daemon=" + opts.daemon]);
+        startSvr([absScript, "env=" + opts.env, "daemon=" + opts.daemon]);
     } else {
         let serverIds: string[] = [];
         for (let id of opts.serverIds) {
@@ -544,36 +536,35 @@ function cli_start(opts: I_startArg) {
         }
         serverIds = Array.from(new Set(serverIds));
         for (let id of serverIds) {
-            startSvr([absScript, 'env=' + opts.env, "daemon=" + opts.daemon, "id=" + id]);
+            startSvr([absScript, "env=" + opts.env, "daemon=" + opts.daemon, "id=" + id]);
         }
     }
 
     if (opts.daemon) {
-        console.log('The application is running in the background now.\n');
+        console.log("The application is running in the background now.\n");
         setTimeout(() => {
             process.exit(0);
-        }, 1000)
+        }, 1000);
     }
 
     function startSvr(params: string[]) {
         let ls;
         if (opts.daemon) {
-            ls = spawn(process.execPath, params, { detached: true, stdio: 'ignore' });
+            ls = spawn(process.execPath, params, { detached: true, stdio: "ignore" });
             ls.unref();
         } else {
             ls = spawn(process.execPath, params);
-            ls.stdout.on('data', function (data) {
+            ls.stdout.on("data", function (data) {
                 console.log(data.toString());
             });
-            ls.stderr.on('data', function (data) {
+            ls.stderr.on("data", function (data) {
                 console.log(data.toString());
             });
         }
     }
-
 }
 
-function cli_list(opts: { "host": string, "port": number, "token": string, "interval": number }) {
+function cli_list(opts: { host: string; port: number; token: string; interval: number }) {
     let interval = Math.ceil(opts.interval);
     if (interval < 1) {
         interval = 1;
@@ -583,7 +574,7 @@ function cli_list(opts: { "host": string, "port": number, "token": string, "inte
         requestList();
         let rowNum = 0;
         function requestList() {
-            client.request({ "func": "list" }, 10, function (err, msg: { "name": string, "env": string, "serverTypeSort": string[], "infoArr": string[][] }) {
+            client.request({ func: "list" }, 10, function (err, msg: { name: string; env: string; serverTypeSort: string[]; infoArr: string[][] }) {
                 if (err) {
                     return abort(err);
                 }
@@ -605,7 +596,7 @@ function cli_list(opts: { "host": string, "port": number, "token": string, "inte
                             notFindServerTypesObj[svrType] = [];
                             notFindSvrTypes.push(svrType);
                         }
-                        notFindServerTypesObj[svrType].push(one)
+                        notFindServerTypesObj[svrType].push(one);
                     }
                     one.splice(1, 1);
                 }
@@ -613,7 +604,6 @@ function cli_list(opts: { "host": string, "port": number, "token": string, "inte
                 for (const svrType of notFindSvrTypes) {
                     serverTypes[svrType] = notFindServerTypesObj[svrType];
                 }
-
 
                 for (let x in serverTypes) {
                     serverTypes[x].sort(comparer);
@@ -638,7 +628,7 @@ function cli_list(opts: { "host": string, "port": number, "token": string, "inte
                 clearScreen(rowNum);
                 rowNum = endArr.length + 1;
                 mydogListPrint(msg.name, msg.env, endArr);
-                setTimeout(requestList, interval * 1000)
+                setTimeout(requestList, interval * 1000);
             });
         }
     });
@@ -650,7 +640,6 @@ function cli_list(opts: { "host": string, "port": number, "token": string, "inte
             return 1;
         }
     };
-
 
     function mydogListPrint(appName: string, env: string, infoArr: string[][]) {
         let consoleMaxColumns = process.stdout.columns - 2;
@@ -700,8 +689,6 @@ function cli_list(opts: { "host": string, "port": number, "token": string, "inte
             }
         }
 
-
-
         function getRealStr(str: string) {
             while (getDisplayLength(str) > consoleMaxColumns) {
                 str = str.substring(0, str.length - 2);
@@ -709,9 +696,10 @@ function cli_list(opts: { "host": string, "port": number, "token": string, "inte
             return str;
         }
 
-
         function getDisplayLength(str: string) {
-            let realLength = 0, len = str.length, charCode = -1;
+            let realLength = 0,
+                len = str.length,
+                charCode = -1;
             for (var i = 0; i < len; i++) {
                 charCode = str.charCodeAt(i);
                 if (charCode >= 0 && charCode <= 128) {
@@ -719,24 +707,21 @@ function cli_list(opts: { "host": string, "port": number, "token": string, "inte
                 } else {
                     realLength += 2;
                 }
-
             }
             return realLength;
         }
-
     }
-
 }
 
-function cli_stop(opts: { "host": string, "port": number, "token": string }) {
-    confirm('stop the server ? (y/n) [no]   ', (yes) => {
+function cli_stop(opts: { host: string; port: number; token: string }) {
+    confirm("stop the server ? (y/n) [no]   ", (yes) => {
         if (!yes) {
-            abort("[ canceled ]")
+            abort("[ canceled ]");
             return;
         }
         connectToMaster(opts.host, opts.port, opts.token, function (client) {
             waitMsg("connect ok! waiting");
-            client.request({ "func": "stop" }, 3600, function (err) {
+            client.request({ func: "stop" }, 3600, function (err) {
                 clearWait();
                 if (err) {
                     return abort(err);
@@ -744,13 +729,12 @@ function cli_stop(opts: { "host": string, "port": number, "token": string }) {
                 abort("the application has stopped, please confirm!");
             });
         });
-    })
-
+    });
 }
 
-function cli_remove(opts: { "host": string, "port": number, "token": string, "serverIds": string[] }) {
+function cli_remove(opts: { host: string; port: number; token: string; serverIds: string[] }) {
     if (opts.serverIds.length === 0) {
-        return abort("no server input, please use like `mydog remove serverId-1 [serverId-2 ...]` ")
+        return abort("no server input, please use like `mydog remove serverId-1 [serverId-2 ...]` ");
     }
     let serverIds: string[] = [];
     for (let id of opts.serverIds) {
@@ -759,12 +743,12 @@ function cli_remove(opts: { "host": string, "port": number, "token": string, "se
     serverIds = Array.from(new Set(serverIds));
     confirm(`remove server: ${serverIds.join(" ")} ? (y/n) [no]   `, (yes) => {
         if (!yes) {
-            abort("[ canceled ]")
+            abort("[ canceled ]");
             return;
         }
         connectToMaster(opts.host, opts.port, opts.token, function (client) {
             waitMsg("connect ok! waiting");
-            client.request({ "func": "remove", "args": serverIds }, 3600, function (err) {
+            client.request({ func: "remove", args: serverIds }, 3600, function (err) {
                 clearWait();
                 if (err) {
                     return abort(err);
@@ -773,22 +757,21 @@ function cli_remove(opts: { "host": string, "port": number, "token": string, "se
             });
         });
     });
-
 }
 
-function cli_removeT(opts: { "host": string, "port": number, "token": string, "serverTypes": string[] }) {
+function cli_removeT(opts: { host: string; port: number; token: string; serverTypes: string[] }) {
     if (opts.serverTypes.length === 0) {
-        return abort("no serverType input, please use like `mydog removeT serverType-1 [serverType-2 ...]` ")
+        return abort("no serverType input, please use like `mydog removeT serverType-1 [serverType-2 ...]` ");
     }
     opts.serverTypes = Array.from(new Set(opts.serverTypes));
     confirm(`remove serverType: ${opts.serverTypes.join(" ")} ? (y/n) [no]   `, (yes) => {
         if (!yes) {
-            abort("[ canceled ]")
+            abort("[ canceled ]");
             return;
         }
         connectToMaster(opts.host, opts.port, opts.token, function (client) {
             waitMsg("connect ok! waiting");
-            client.request({ "func": "removeT", "args": opts.serverTypes }, 3600, function (err) {
+            client.request({ func: "removeT", args: opts.serverTypes }, 3600, function (err) {
                 clearWait();
                 if (err) {
                     return abort(err);
@@ -798,7 +781,6 @@ function cli_removeT(opts: { "host": string, "port": number, "token": string, "s
         });
     });
 }
-
 
 function cli_cmd(lans: string[]) {
     lans = Array.from(new Set(lans));
@@ -810,10 +792,10 @@ function cli_cmd(lans: string[]) {
         abort("  ->  Not find the script: " + filepath);
     }
     let readStream = fs.createReadStream(filepath);
-    let read_l = readline.createInterface({ "input": readStream });
+    let read_l = readline.createInterface({ input: readStream });
 
     let hasStart = false;
-    let cmdObjArr: { "cmd": string, "note": string }[] = [];
+    let cmdObjArr: { cmd: string; note: string }[] = [];
 
     read_l.on("line", function (line) {
         line = line.trim();
@@ -845,30 +827,29 @@ function cli_cmd(lans: string[]) {
         if (index !== -1) {
             note = line.substring(index + 2).trim();
         }
-        cmdObjArr.push({ "cmd": cmd, "note": note });
+        cmdObjArr.push({ cmd: cmd, note: note });
     });
 
     read_l.on("close", function () {
         console.log("build cmd ok!");
     });
 
-
     function serverCmd() {
-        let endStr = `export const enum cmd {\n`
+        let endStr = `export const enum cmd {\n`;
         let index = 0;
         for (let one of cmdObjArr) {
             if (one.note) {
                 endStr += `\t/**\n\t * ${one.note}\n\t */\n`;
             }
             let oneStr = one.cmd;
-            if (one.cmd.indexOf('.') !== -1) {
-                let tmpArr = one.cmd.split('.');
-                oneStr = tmpArr[0] + '_' + tmpArr[1] + '_' + tmpArr[2];
+            if (one.cmd.indexOf(".") !== -1) {
+                let tmpArr = one.cmd.split(".");
+                oneStr = tmpArr[0] + "_" + tmpArr[1] + "_" + tmpArr[2];
             }
             endStr += `\t${oneStr} = ${index},\n`;
             index++;
         }
-        endStr += '}';
+        endStr += "}";
 
         let csFilename = path.join(nowPath, serverPath);
         fs.writeFileSync(csFilename, endStr);
@@ -884,11 +865,9 @@ function cli_cmd(lans: string[]) {
             file.mydog_cmd(lans, cmdObjArr);
         }
     }
-
 }
 
 //#endregion
-
 
 function abort(str: string = "") {
     console.error(str);
@@ -902,11 +881,13 @@ function confirm(msg: string, fn: (yes: boolean) => void) {
     });
     function prompt(msg: string, fn: (data: string) => void) {
         console.log(msg);
-        process.stdin.setEncoding('ascii');
-        process.stdin.once('data', function (data) {
-            process.stdin.destroy();
-            fn(data.toString());
-        }).resume();
+        process.stdin.setEncoding("ascii");
+        process.stdin
+            .once("data", function (data) {
+                process.stdin.destroy();
+                fn(data.toString());
+            })
+            .resume();
     }
 }
 
@@ -957,7 +938,6 @@ function parseServerId(id: string): string[] {
     return endIds;
 }
 
-
 function clearWait() {
     clearInterval(waitInterval);
 }
@@ -971,7 +951,7 @@ function waitMsg(msg: string) {
         console.log(msg + " " + ".".repeat(index));
         index++;
         index = index % 4;
-    }, 300)
+    }, 300);
 }
 
 function clearScreen(rowNum: number) {
@@ -979,7 +959,6 @@ function clearScreen(rowNum: number) {
     readline.moveCursor(process.stdout, 0, -rowNum);
     readline.clearScreenDown(process.stdout);
 }
-
 
 function connectToMaster(host: string, port: number, token: string, cb: (client: clientProxy) => void) {
     waitMsg("connecting " + host + ":" + port);

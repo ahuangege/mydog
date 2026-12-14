@@ -2,7 +2,6 @@
  * The master central server, accepts the monitor connection, is responsible for the mutual understanding between the servers, and accepts cli commands
  */
 
-
 import * as path from "path";
 import Application from "../application";
 import * as define from "../util/define";
@@ -11,9 +10,8 @@ import { runServers } from "../util/starter";
 import { MasterCli } from "./cliUtil";
 import * as msgCoder from "./msgCoder";
 import tcpServer from "./tcpServer";
-import { ServerInfo } from "../mydog"
+import { ServerInfo } from "../mydog";
 let meFilename = `[${path.basename(__filename, ".js")}.ts]`;
-
 
 export class Master {
     app: Application = null as any;
@@ -26,7 +24,6 @@ export class Master {
 
     private lastAllServers = new Set<string>(); // 上次检测后的所有服务器
     private changedServers = new Set<string>(); // 变化了的服务器
-
 
     constructor(app: Application) {
         this.app = app;
@@ -44,7 +41,6 @@ export class Master {
         this.serverToken = tokenConfig.serverToken || define.some_config.Server_Token;
         this.cliToken = tokenConfig.cliToken || define.some_config.Cli_Token;
 
-
         const startCb = () => {
             let str = `listening at [${this.app.serverInfo.host}:${this.app.serverInfo.port}]  ${this.app.serverId}`;
             console.log(str);
@@ -52,15 +48,13 @@ export class Master {
             if (this.app.startMode === "all") {
                 runServers(this.app);
             }
-        }
-
+        };
 
         const newClientCb = (socket: SocketProxy) => {
             new UnregSocket_proxy(socket, this);
-        }
+        };
 
         tcpServer(this.app.serverInfo.port, false, startCb, newClientCb);
-
     }
 
     getServer(serverId: string): Master_ServerProxy {
@@ -93,7 +87,7 @@ export class Master {
         } finally {
             setTimeout(() => {
                 this.tick();
-            }, 500)
+            }, 500);
         }
     }
 
@@ -111,7 +105,7 @@ export class Master {
                 updateList.add(sid);
                 this.lastAllServers.add(sid);
             } else if (this.lastAllServers.has(sid)) {
-                removeList.add(sid)
+                removeList.add(sid);
                 this.lastAllServers.delete(sid);
             }
         }
@@ -133,9 +127,9 @@ export class Master {
         if (sendChangedList.length > 0) {
             // 向始终保持连接的， 推送变化和删除的
             const msg: monitor_updateServers = {
-                "T": define.Master_To_Monitor.updateServers,
-                "update": [],
-                "del": Array.from(removeList),
+                T: define.Master_To_Monitor.updateServers,
+                update: [],
+                del: Array.from(removeList),
             };
             for (const sid of updateList) {
                 const server = this.getServer(sid);
@@ -150,8 +144,8 @@ export class Master {
         if (updateList.size > 0) {
             // 向新增或重连了的，推送全量信息
             const msg: monitor_syncAllServers = {
-                "T": define.Master_To_Monitor.syncAllServers,
-                "all": [],
+                T: define.Master_To_Monitor.syncAllServers,
+                all: [],
             };
             for (const [sid, server] of this.serversMap) {
                 msg.all.push(server.serverInfo);
@@ -163,13 +157,8 @@ export class Master {
                 server.sendBuffer(msgBuffer);
             }
         }
-
     }
 }
-
-
-
-
 
 /**
  * Unregistered socket proxy
@@ -199,12 +188,10 @@ class UnregSocket_proxy {
             this.app.logger(loggerLevel.error, `${meFilename} unregistered socket, register timeout, close it, ${self.socket.remoteAddress}`);
             self.socket.close();
         }, 5000);
-
     }
 
     private onData(_data: Buffer) {
         let socket = this.socket;
-
 
         let data: monitor_reg_master;
         try {
@@ -271,11 +258,7 @@ class UnregSocket_proxy {
         this.socket.removeListener("close", this.onCloseFunc);
         this.socket = null as any;
     }
-
 }
-
-
-
 
 /**
  * master processing server agent
@@ -301,9 +284,8 @@ export class Master_ServerProxy {
         socket.maxLen = define.some_config.SocketBufferMaxLen;
 
         this.heartbeatTimeout();
-        socket.on('data', this.onData.bind(this));
-        socket.on('close', this.onClose.bind(this));
-
+        socket.on("data", this.onData.bind(this));
+        socket.on("close", this.onClose.bind(this));
 
         this.sid = data.serverInfo.id;
         this.serverType = data.serverInfo.serverType;
@@ -315,12 +297,14 @@ export class Master_ServerProxy {
     }
 
     private heartbeatTimeout() {
-        this.heartbeatTimeoutTimer = setTimeout(() => {
-            this.app.logger(loggerLevel.error, `${meFilename} heartbeat timeout, close the monitor named: ${this.sid}, ${this.socket.remoteAddress}`);
-            this.socket.close();
-        }, define.some_config.Time.Monitor_Heart_Beat_Time * 1000 * 2);
+        this.heartbeatTimeoutTimer = setTimeout(
+            () => {
+                this.app.logger(loggerLevel.error, `${meFilename} heartbeat timeout, close the monitor named: ${this.sid}, ${this.socket.remoteAddress}`);
+                this.socket.close();
+            },
+            define.some_config.Time.Monitor_Heart_Beat_Time * 1000 * 2,
+        );
     }
-
 
     send(msg: any) {
         this.socket.send(msgCoder.encodeInnerData(msg));
@@ -390,17 +374,20 @@ export class Master_CLI_Proxy {
 
         this.heartbeatTimeOut();
 
-        socket.on('data', this.onData.bind(this));
-        socket.on('close', this.onClose.bind(this));
+        socket.on("data", this.onData.bind(this));
+        socket.on("close", this.onClose.bind(this));
 
         this.app.logger(loggerLevel.info, `${meFilename}  get a new cli: ${socket.remoteAddress}`);
     }
 
     private heartbeatTimeOut() {
-        this.heartbeatTimeoutTimer = setTimeout(() => {
-            this.app.logger(loggerLevel.error, `${meFilename} heartbeat timeout, close the cli: ${this.socket.remoteAddress}`);
-            this.socket.close();
-        }, define.some_config.Time.Monitor_Heart_Beat_Time * 1000 * 2);
+        this.heartbeatTimeoutTimer = setTimeout(
+            () => {
+                this.app.logger(loggerLevel.error, `${meFilename} heartbeat timeout, close the cli: ${this.socket.remoteAddress}`);
+                this.socket.close();
+            },
+            define.some_config.Time.Monitor_Heart_Beat_Time * 1000 * 2,
+        );
     }
 
     private onData(_data: Buffer) {

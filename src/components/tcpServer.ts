@@ -2,25 +2,25 @@
  * tcp server
  */
 
-
 import * as net from "net";
 import { EventEmitter } from "events";
 import { SocketProxy } from "../util/interfaceDefine";
 import { decode } from "./msgCoder";
 import { some_config } from "../util/define";
 
-
 export default function tcpServer(port: number, noDelay: boolean, startCb: () => void, newClientCb: (socket: SocketProxy) => void) {
-    let svr = net.createServer(function (socket) {
-        socket.setNoDelay(noDelay);
-        newClientCb(new NetSocket(socket));
-    }).listen(port, startCb);
+    let svr = net
+        .createServer(function (socket) {
+            socket.setNoDelay(noDelay);
+            newClientCb(new NetSocket(socket));
+        })
+        .listen(port, startCb);
 
     svr.on("error", (err) => {
         console.log(err);
         process.exit();
     });
-    svr.on("close", () => { });
+    svr.on("close", () => {});
 }
 
 class NetSocket extends EventEmitter implements SocketProxy {
@@ -49,7 +49,6 @@ class NetSocket extends EventEmitter implements SocketProxy {
 
         this.onDataFunc = this.onData.bind(this);
         this.socket.on("data", this.onDataFunc);
-
     }
 
     private onClose(err?: Error) {
@@ -64,7 +63,6 @@ class NetSocket extends EventEmitter implements SocketProxy {
         decode(this, data);
     }
 
-
     send(data: Buffer) {
         this.socket.write(data);
     }
@@ -73,7 +71,7 @@ class NetSocket extends EventEmitter implements SocketProxy {
         this.socket.end(() => {
             setTimeout(() => {
                 this.socket.destroy();
-            }, 1000)
+            }, 1000);
         });
         this.onClose();
     }

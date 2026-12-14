@@ -2,7 +2,6 @@
  * app class
  */
 
-
 import { EventEmitter } from "events";
 import * as path from "path";
 import { BackendServer } from "./components/backendServer";
@@ -11,61 +10,59 @@ import { FrontendServer } from "./components/frontendServer";
 import { RpcSocketPool } from "./components/rpcSocketPool";
 import { Session } from "./components/session";
 import * as appUtil from "./util/appUtil";
-import { I_someConfig, loggerLevel, } from "./util/interfaceDefine";
+import { I_someConfig, loggerLevel } from "./util/interfaceDefine";
 import { addRpcClient, removeRpcClient } from "./components/rpcClient";
 import { some_config } from "./util/define";
-import { ServerInfo, I_clientSocket, I_connectorConstructor, I_encodeDecodeConfig } from "./mydog"
+import { ServerInfo, I_clientSocket, I_connectorConstructor, I_encodeDecodeConfig } from "./mydog";
 
 declare global {
-    interface MyDogSysRpc {
-    }
+    interface MyDogSysRpc {}
 }
 
 export default class Application extends EventEmitter {
-    appName: string = "hello world";                                                         // App name
-    hasStarted: boolean = false;                                                             // Whether has started
-    main: string = "";                                                                       // Startup file
-    base: string = path.dirname((require.main as any).filename);                             // Root path
+    appName: string = "hello world"; // App name
+    hasStarted: boolean = false; // Whether has started
+    main: string = ""; // Startup file
+    base: string = path.dirname((require.main as any).filename); // Root path
 
-    routeConfig: string[] = [];                                                              // route.ts
-    masterConfig: ServerInfo = {} as ServerInfo;                                             // master.ts
-    serversConfig: { [serverType: string]: ServerInfo[] } = {};                              // servers.ts
-    routeConfig2: string[][] = [];                                                           // route.ts  (split)
+    routeConfig: string[] = []; // route.ts
+    masterConfig: ServerInfo = {} as ServerInfo; // master.ts
+    serversConfig: { [serverType: string]: ServerInfo[] } = {}; // servers.ts
+    routeConfig2: string[][] = []; // route.ts  (split)
 
-    clientNum: number = 0;                                                                   // Number of all socket connections
-    clients: { [uid: number]: I_clientSocket } = {};                                         // Sockets that have been binded
-    settings: { [key: string]: any } = {};                                                   // User set，get  
+    clientNum: number = 0; // Number of all socket connections
+    clients: { [uid: number]: I_clientSocket } = {}; // Sockets that have been binded
+    settings: { [key: string]: any } = {}; // User set，get
 
-    private servers = new Map<string, ServerInfo[]>();                                    // All user servers that are running
-    private serversIdMap = new Map<string, ServerInfo>();                                         // All user servers that are running (Dictionary format)
+    private servers = new Map<string, ServerInfo[]>(); // All user servers that are running
+    private serversIdMap = new Map<string, ServerInfo>(); // All user servers that are running (Dictionary format)
 
-    serverInfo: ServerInfo = {} as ServerInfo;                                               // The configuration of this server
-    isDaemon: boolean = false;                                                               // Whether to run in the background
-    env: string = "";                                                                        // environment
-    serverId: string = "";                                                                   // Server name id, the unique identifier of the server
-    serverType: string = "";                                                                 // Server type
-    frontend: boolean = false;                                                               // Is it a front-end server
-    startMode: "all" | "alone" = "all";                                                      // Start Mode:  all / alone
-    startTime: number = 0;                                                                   // Start time
+    serverInfo: ServerInfo = {} as ServerInfo; // The configuration of this server
+    isDaemon: boolean = false; // Whether to run in the background
+    env: string = ""; // environment
+    serverId: string = ""; // Server name id, the unique identifier of the server
+    serverType: string = ""; // Server type
+    frontend: boolean = false; // Is it a front-end server
+    startMode: "all" | "alone" = "all"; // Start Mode:  all / alone
+    startTime: number = 0; // Start time
 
     isMaster = false;
 
-    router: { [serverType: string]: (session: Session, cmd: number) => string } = {};                     // Pre-selection when routing messages to the backend
-    rpc: (serverId: string, notify?: boolean) => Rpc = null as any;                          // Rpc packaging
-    rpcPool: RpcSocketPool = new RpcSocketPool();                                            // Rpc socket pool
+    router: { [serverType: string]: (session: Session, cmd: number) => string } = {}; // Pre-selection when routing messages to the backend
+    rpc: (serverId: string, notify?: boolean) => Rpc = null as any; // Rpc packaging
+    rpcPool: RpcSocketPool = new RpcSocketPool(); // Rpc socket pool
 
-    sysRpc: (serverId: string, notify?: boolean) => MyDogSysRpc = null as any;              // Rpc packaging
+    sysRpc: (serverId: string, notify?: boolean) => MyDogSysRpc = null as any; // Rpc packaging
 
-
-    logger: (level: loggerLevel, err: Error | string) => void = function () { };                      // Internal msg log output
+    logger: (level: loggerLevel, err: Error | string) => void = function () {}; // Internal msg log output
 
     msgEncode: Required<I_encodeDecodeConfig>["msgEncode"] = null as any;
     msgDecode: Required<I_encodeDecodeConfig>["msgDecode"] = null as any;
     protoEncode: Required<I_encodeDecodeConfig>["protoEncode"] = null as any;
     protoDecode: Required<I_encodeDecodeConfig>["protoDecode"] = null as any;
 
-    someconfig: I_someConfig = {} as any;                                                    // Partially open configuration
-    noRpcMatrix: { [svrT_svrT: string]: boolean } = {};                                      // The configuration of not establishing a socket connection between servers
+    someconfig: I_someConfig = {} as any; // Partially open configuration
+    noRpcMatrix: { [svrT_svrT: string]: boolean } = {}; // The configuration of not establishing a socket connection between servers
     frontendServer: FrontendServer = null as any;
     backendServer: BackendServer = null as any;
 
@@ -88,7 +85,6 @@ export default class Application extends EventEmitter {
         this.startTime = new Date().getTime();
         appUtil.startServer(this);
     }
-
 
     setConfig(key: keyof I_someConfig, value: any): void {
         this.someconfig[key] = value;
@@ -126,7 +122,6 @@ export default class Application extends EventEmitter {
     delete(key: string | number) {
         delete this.settings[key];
     }
-
 
     /**
      * Get the server array according to the server type
@@ -206,7 +201,7 @@ export default class Application extends EventEmitter {
         let buf = this.protoEncode(cmd, msg);
         let uid: string;
         for (uid in this.clients) {
-            this.clients[uid].send(buf.head, buf.msg)
+            this.clients[uid].send(buf.head, buf.msg);
         }
     }
 
@@ -216,7 +211,7 @@ export default class Application extends EventEmitter {
      * @param msg   message
      * @param uidsid  uidsid array
      */
-    sendMsgByUidSid(cmd: number, msg: any, uidsid: { "uid": number, "sid": string }[]) {
+    sendMsgByUidSid(cmd: number, msg: any, uidsid: { uid: number; sid: string }[]) {
         if (msg === undefined) {
             msg = null;
         }
@@ -257,28 +252,27 @@ export default class Application extends EventEmitter {
 
     /**
      * Some front work before message processing
-     * @param filter 
+     * @param filter
      */
-    before(filter: { "before": I_before }) {
+    before(filter: { before: I_before }) {
         this.filter.before(filter);
     }
 
     /**
      * Some post work after message processing
-     * @param filter 
+     * @param filter
      */
-    after(filter: { "after": I_after }) {
+    after(filter: { after: I_after }) {
         this.filter.after(filter);
     }
 
     /**
      * Some processing of the message when it first reaches the gateway server
-     * @param filter 
+     * @param filter
      */
-    globalBefore(filter: { "globalBefore": I_globalBefore }) {
+    globalBefore(filter: { globalBefore: I_globalBefore }) {
         this.filter.globalBefore(filter);
     }
-
 
     /** 新增或更新服务器 */
     addServer(info: ServerInfo) {
@@ -312,7 +306,6 @@ export default class Application extends EventEmitter {
             }
 
             addRpcClient(this, info);
-
         } catch (err: any) {
             this.logger(loggerLevel.error, err);
         }
@@ -328,7 +321,7 @@ export default class Application extends EventEmitter {
             if (oldInfo) {
                 this.serversIdMap.delete(oldInfo.id);
                 const list = this.servers.get(oldInfo.serverType) || [];
-                const idx = list.findIndex(el => el === oldInfo);
+                const idx = list.findIndex((el) => el === oldInfo);
                 if (idx !== -1) {
                     list[idx] = list[list.length - 1];
                     list.pop();
@@ -343,12 +336,11 @@ export default class Application extends EventEmitter {
 }
 
 export interface I_mydog {
-    version: string,
-    createApp: () => Application,
-    app: Application,
+    version: string;
+    createApp: () => Application;
+    app: Application;
     connector: {
-        Tcp: I_connectorConstructor,
-        Ws: I_connectorConstructor,
-    }
+        Tcp: I_connectorConstructor;
+        Ws: I_connectorConstructor;
+    };
 }
-

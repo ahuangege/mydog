@@ -1,5 +1,3 @@
-
-
 import * as path from "path";
 import * as fs from "fs";
 import Application from "../application";
@@ -11,11 +9,11 @@ import { FrontendServer } from "../components/frontendServer";
 import { BackendServer } from "../components/backendServer";
 import { msgCoderSetApp } from "../components/msgCoder";
 import { Master } from "../components/master";
-import { ServerInfo } from "../mydog"
+import { ServerInfo } from "../mydog";
 
 /**
  * Load configuration
- * @param app 
+ * @param app
  */
 export function defaultConfiguration(app: Application) {
     let args = parseArgs(process.argv);
@@ -26,7 +24,7 @@ export function defaultConfiguration(app: Application) {
 
 /**
  * Start the server
- * @param app 
+ * @param app
  */
 export function startServer(app: Application) {
     startPng(app);
@@ -42,7 +40,6 @@ export function startServer(app: Application) {
                 monitor.start(app);
             });
         });
-
     } else {
         rpcService.init(app);
         app.backendServer = new BackendServer(app);
@@ -51,8 +48,7 @@ export function startServer(app: Application) {
             monitor.start(app);
         });
     }
-};
-
+}
 
 export function getNoRpcKey(t1: string, t2: string) {
     if (t1 <= t2) {
@@ -66,18 +62,18 @@ let parseArgs = function (args: string[]) {
     let argsMap: I_startArg = {} as any;
     let mainPos = 1;
 
-    while (args[mainPos].indexOf('--') > 0) {
+    while (args[mainPos].indexOf("--") > 0) {
         mainPos++;
     }
     argsMap.main = args[mainPos];
 
-    for (let i = (mainPos + 1); i < args.length; i++) {
+    for (let i = mainPos + 1; i < args.length; i++) {
         let arg = args[i];
-        let sep = arg.indexOf('=');
+        let sep = arg.indexOf("=");
         let key = arg.slice(0, sep);
         let value = arg.slice(sep + 1);
         let endValue: any = value;
-        if (!isNaN(Number(value)) && (value.indexOf('.') < 0)) {
+        if (!isNaN(Number(value)) && value.indexOf(".") < 0) {
             endValue = Number(value);
         } else if (value === "true") {
             endValue = true;
@@ -90,7 +86,6 @@ let parseArgs = function (args: string[]) {
     return argsMap;
 };
 
-
 function loadCfgFile(app: Application, file: "master" | "servers" | "route") {
     try {
         const filePath = path.join(app.base, some_config.File_Dir.Config, file + ".js");
@@ -100,7 +95,6 @@ function loadCfgFile(app: Application, file: "master" | "servers" | "route") {
         process.exit();
     }
 }
-
 
 function loadMasterConfig(app: Application) {
     let env = app.env;
@@ -119,7 +113,6 @@ function loadServersConfig(app: Application) {
     parseServersConfig(serversConfig);
     app.serversConfig = serversConfig;
 }
-
 
 function loadRouteConfig(app: Application) {
     const cfg: string[] = loadCfgFile(app, "route");
@@ -141,7 +134,7 @@ let loadBaseConfig = function (app: Application) {
 function parseServersConfig(info: { [serverType: string]: ServerInfo[] }) {
     for (let svrT in info) {
         let arr = info[svrT];
-        for (let i = 0; i < arr.length;) {
+        for (let i = 0; i < arr.length; ) {
             if ((arr[i].port as any) instanceof Array) {
                 let one = arr[i];
                 let newArr: ServerInfo[] = [];
@@ -165,7 +158,6 @@ function parseServersConfig(info: { [serverType: string]: ServerInfo[] }) {
         }
     }
 }
-
 
 let processArgs = function (app: Application, args: I_startArg) {
     app.main = args.main;
@@ -244,14 +236,14 @@ function startPng(app: Application) {
     for (let i = 0; i < lines.length; i++) {
         if (i === 5) {
             let j;
-            let chars = lines[i].split('');
+            let chars = lines[i].split("");
             let len = chars.length - 2 - version.length;
             len = Math.floor(len / 2);
             let index = 2 + len;
             for (j = 0; j < version.length; j++) {
                 chars[index + j] = version[j];
             }
-            lines[i] = chars.join('');
+            lines[i] = chars.join("");
         }
         console.log(lines[i]);
     }
@@ -259,9 +251,9 @@ function startPng(app: Application) {
 }
 
 export interface I_startArg extends ServerInfo {
-    main?: string, // 启动程序 node 路径
-    env?: string, // 应用环境
-    daemon?: boolean, // 是否后台程序
-    serverIds?: string[], // mydog start 启动时传入
-    startMode?: "all" | "alone", // 启动方式
+    main?: string; // 启动程序 node 路径
+    env?: string; // 应用环境
+    daemon?: boolean; // 是否后台程序
+    serverIds?: string[]; // mydog start 启动时传入
+    startMode?: "all" | "alone"; // 启动方式
 }

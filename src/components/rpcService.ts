@@ -2,7 +2,6 @@
  * rpc connection management, sending rpc messages
  */
 
-
 import * as fs from "fs";
 import * as path from "path";
 import Application from "../application";
@@ -30,7 +29,6 @@ interface RpcProxies {
 
 const proxyCache = new Map<string, RpcProxies>();
 
-
 const enum e_awaitRpcErrType {
     timeout = "rpc_timeout",
     error = "rpc_error",
@@ -38,12 +36,12 @@ const enum e_awaitRpcErrType {
 
 /**
  * init
- * @param _app 
+ * @param _app
  */
 export function init(_app: Application) {
     app = _app;
     proxyCache.clear();
-    timeoutUtil = new RpcTimeoutUtil()
+    timeoutUtil = new RpcTimeoutUtil();
     new rpc_create();
 }
 
@@ -51,15 +49,14 @@ export function rpcOnNewSocket(sid: string) {
     timeoutUtil.rpcOnNewSocket(sid);
 }
 
-
 /**
  * Process rpc messages
- * 
+ *
  *     [1]     [...]
  *   msgType   msgBuf
  */
 export async function handleMsgAwait(sid: string, bufAll: Buffer) {
-    const msgAll: { head: I_rpcMsg, data: any } = JSON.parse(bufAll.subarray(1).toString());
+    const msgAll: { head: I_rpcMsg; data: any } = JSON.parse(bufAll.subarray(1).toString());
     const rpcMsg: I_rpcMsg = msgAll.head;
     const msg = msgAll.data;
 
@@ -75,7 +72,7 @@ export async function handleMsgAwait(sid: string, bufAll: Buffer) {
         }
     } else {
         // 收到rpc调用
-        let cmd = (rpcMsg.cmd as string).split('.');
+        let cmd = (rpcMsg.cmd as string).split(".");
         let data = null;
         let hasErr = false;
         try {
@@ -92,7 +89,7 @@ export async function handleMsgAwait(sid: string, bufAll: Buffer) {
         if (data === undefined) {
             data = null;
         }
-        let bufEnd = timeoutUtil.getRpcMsg({ "id": rpcMsg.id, "err": hasErr ? 1 : undefined }, data);
+        let bufEnd = timeoutUtil.getRpcMsg({ id: rpcMsg.id, err: hasErr ? 1 : undefined }, data);
         timeoutUtil.sendTo(sid, null, bufEnd);
     }
 }
@@ -117,13 +114,13 @@ class rpc_create {
         if (!exists) {
             return;
         }
-        let thisSvrHandler: { "filename": string, "con": any }[] = [];
+        let thisSvrHandler: { filename: string; con: any }[] = [];
         fs.readdirSync(dirName).forEach(function (serverName) {
             let needRpc = !app.noRpcMatrix[appUtil.getNoRpcKey(app.serverType, serverName)];
             if (!needRpc && serverName !== app.serverType) {
                 return;
             }
-            let remoteDirName = path.join(dirName, serverName, '/remote');
+            let remoteDirName = path.join(dirName, serverName, "/remote");
             let exists = fs.existsSync(remoteDirName);
             if (exists) {
                 if (needRpc) {
@@ -133,14 +130,14 @@ class rpc_create {
                     if (!fileName.endsWith(".js")) {
                         return;
                     }
-                    let fileBasename = path.basename(fileName, '.js');
+                    let fileBasename = path.basename(fileName, ".js");
                     let remote = require(path.join(remoteDirName, fileName));
                     if (remote.default && typeof remote.default === "function") {
                         if (needRpc) {
                             self.userCommands[serverName][fileBasename] = self.collectMethods(0, serverName, fileBasename, remote.default.prototype);
                         }
                         if (serverName === app.serverType) {
-                            thisSvrHandler.push({ "filename": fileBasename, "con": remote.default });
+                            thisSvrHandler.push({ filename: fileBasename, con: remote.default });
                         }
                     }
                 });
@@ -159,7 +156,7 @@ class rpc_create {
         if (!exists) {
             return;
         }
-        let thisSvrHandler: { "filename": string, "con": any }[] = [];
+        let thisSvrHandler: { filename: string; con: any }[] = [];
 
         const meServerName = app.frontend ? "frontend" : "backend";
         fs.readdirSync(dirName).forEach(function (serverName) {
@@ -171,12 +168,12 @@ class rpc_create {
                     if (!fileName.endsWith(".js")) {
                         return;
                     }
-                    let fileBasename = path.basename(fileName, '.js');
+                    let fileBasename = path.basename(fileName, ".js");
                     let remote = require(path.join(remoteDirName, fileName));
                     if (remote.default && typeof remote.default === "function") {
                         self.sysCommands[serverName][fileBasename] = self.collectMethods(1, serverName, fileBasename, remote.default.prototype);
                         if (serverName === meServerName) {
-                            thisSvrHandler.push({ "filename": fileBasename, "con": remote.default });
+                            thisSvrHandler.push({ filename: fileBasename, con: remote.default });
                         }
                     }
                 });
@@ -239,7 +236,7 @@ class rpc_create {
                     const service = this.bindService(files, serverId, notify);
                     Object.defineProperty(proxy, serverType, { value: service, enumerable: true });
                     return service;
-                }
+                },
             });
         }
         return proxy as T;
@@ -277,13 +274,13 @@ class rpc_create {
             return;
         }
 
-        let bufEnd: { "head": Buffer, "msg": Buffer } = null;
+        let bufEnd: { head: Buffer; msg: Buffer } = null;
         for (let one of servers) {
             if (one.id === app.serverId) {
                 timeoutUtil.sendRpcMsgToSelfAwait(cmd, args, true);
             } else {
                 if (!bufEnd) {
-                    bufEnd = timeoutUtil.getRpcMsg({ "cmd": cmd.file_method }, args);
+                    bufEnd = timeoutUtil.getRpcMsg({ cmd: cmd.file_method }, args);
                 }
                 timeoutUtil.sendTo(one.id, null, bufEnd);
             }
@@ -297,7 +294,7 @@ class rpc_create {
         }
 
         let rpcMsg: I_rpcMsg = {
-            "cmd": cmd.file_method,
+            cmd: cmd.file_method,
         };
         if (cmd.isSys) {
             rpcMsg.isSys = 1;
@@ -324,18 +321,15 @@ class rpc_create {
         timeoutUtil.sendTo(sid, rpcTimeout, buffEnd);
         return promise;
     }
-
-
-
 }
 
 class RpcTimeoutUtil {
-    private rpcId = 1;  // Must start from 1, not 0
+    private rpcId = 1; // Must start from 1, not 0
     private rpcRequest = new Map<number, RpcTimeoutInfo>(); // id -> any
     private rpcRequestBySeconds = new Map<number, Set<number>>(); // seconds -> id 列表
 
     private rpcTimeMax: number = 10; //overtime time
-    private outTime = 0;    // Current time + timeout   超时时间（时间戳 秒）
+    private outTime = 0; // Current time + timeout   超时时间（时间戳 秒）
 
     private msgCacheCountMax = 50000; // 最大缓存消息个数
     private msgCacheSizeMax = 64 * 1024 * 1024; // 最大缓存消息字节数
@@ -369,7 +363,6 @@ class RpcTimeoutUtil {
             errStack = true;
         }
 
-
         this.tick();
     }
 
@@ -382,10 +375,9 @@ class RpcTimeoutUtil {
         } finally {
             setTimeout(() => {
                 this.tick();
-            }, 1000)
+            }, 1000);
         }
     }
-
 
     private getRpcId() {
         let findCnt = 0;
@@ -416,7 +408,7 @@ class RpcTimeoutUtil {
             set = new Set();
             this.rpcRequestBySeconds.set(data.time, set);
         }
-        set.add(data.id)
+        set.add(data.id);
     }
 
     delRpcTimeout(id: number): RpcTimeoutInfo {
@@ -506,32 +498,26 @@ class RpcTimeoutUtil {
                     this.timeoutCall(one);
                 }
             }
-
         }
     }
-
 
     timeoutCall(one: RpcTimeoutInfo) {
         if (one) {
             one.rejectErr(e_awaitRpcErrType.timeout);
         }
-
     }
 
-
-    sendTo(sid: string, rpcTimeout: RpcTimeoutInfo | null, buf: { head: Buffer, msg: Buffer }) {
+    sendTo(sid: string, rpcTimeout: RpcTimeoutInfo | null, buf: { head: Buffer; msg: Buffer }) {
         let socket = app.rpcPool.getSocket(sid);
         if (socket) {
             socket.send(buf.head, buf.msg);
             return;
         }
         // 注意：这里超时时间需要更短，以防连接后发送出去来不及等待返回。同时在检测超时的时候，需要早于 rpcRequestBySeconds 检测
-        this.msgCacheList.push({ "sid": sid, "rpcTimeout": rpcTimeout, "buf": buf, "time": this.outTime - 3 });
+        this.msgCacheList.push({ sid: sid, rpcTimeout: rpcTimeout, buf: buf, time: this.outTime - 3 });
         this.nowCacheSize += buf.head.length + buf.msg.length;
         this.checkMsgCacheCountSize();
     }
-
-
 
     rpcOnNewSocket(sid: string) {
         if (this.msgCacheList.length === 0) {
@@ -556,24 +542,22 @@ class RpcTimeoutUtil {
             return;
         }
 
-        this.msgCacheList.length = writeIdx;  // 截断
+        this.msgCacheList.length = writeIdx; // 截断
 
         for (let one of sendList) {
             this.sendTo(sid, one.rpcTimeout, one.buf);
         }
     }
 
-
     /**
      * Send rpc message to this server await
      */
     sendRpcMsgToSelfAwait(cmd: IRpcCmd, argsOrginal: any[], notify: boolean): Promise<any> | undefined {
-
         const handlerObj = cmd.isSys ? sysMsgHandler : userMsgHandler;
         let args = JSON.parse(JSON.stringify(argsOrginal));
         if (notify) {
             setImmediate(() => {
-                let route = cmd.file_method.split('.');
+                let route = cmd.file_method.split(".");
                 let file = handlerObj[route[0]];
                 file[route[1]](...args);
             });
@@ -593,7 +577,7 @@ class RpcTimeoutUtil {
         const rpcId = timeoutInfo.id;
 
         setImmediate(async () => {
-            let route = cmd.file_method.split('.');
+            let route = cmd.file_method.split(".");
             let file = handlerObj[route[0]];
             let data: any = null;
             let hasErr = false;
@@ -629,13 +613,7 @@ class RpcTimeoutUtil {
         headBuff.writeUInt8(define.Rpc_Msg.rpcMsgAwait, 4);
         return { head: headBuff, msg: msgBuf };
     }
-
 }
-
-
-
-
-
 
 export class MydogRpcError extends Error {
     name = "MydogRpcError";
@@ -649,15 +627,15 @@ export class MydogRpcError extends Error {
 }
 
 export interface IRpcCmd {
-    "isSys": number,
-    "serverType": string,
-    "file_method": string,
+    isSys: number;
+    serverType: string;
+    file_method: string;
 }
 
 class RpcTimeoutInfo {
     id: number;
     resolve: Function;
-    private reject: Function;    // when await call, reject function
+    private reject: Function; // when await call, reject function
     time: number;
     rpcErr: MydogRpcError | null;
     private cmd: IRpcCmd;
@@ -680,13 +658,13 @@ class RpcTimeoutInfo {
         }
         const msg = errType + "  " + this.cmd.serverType + "." + this.cmd.file_method + " -> " + this.sid;
         rpcErr.setMsg(msg);
-        this.reject(rpcErr)
+        this.reject(rpcErr);
     }
 }
 
 interface IRpcMsgCache {
-    "sid": string,
-    "rpcTimeout": RpcTimeoutInfo | null,
-    "buf": { head: Buffer, msg: Buffer },
-    "time": number, // 超时时间戳
+    sid: string;
+    rpcTimeout: RpcTimeoutInfo | null;
+    buf: { head: Buffer; msg: Buffer };
+    time: number; // 超时时间戳
 }

@@ -1,4 +1,3 @@
-
 let ws: WebSocket = null;
 let route: string[] = [];
 let heartbeatTimer: any = null;
@@ -6,16 +5,16 @@ let heartbeatResTimeoutTimer: any = null;
 
 let handlers: { [cmd: string]: Function } = {};
 let bindedObj: { [cmd: string]: any } = {};
-let msgCache: { "id": string, "data": any }[] = [];
-let openOrClose = { "open": "state_open", "close": "state_close" };
-let tmpBuf = { "len": 0, "buffer": new Uint8Array(0) };
+let msgCache: { id: string; data: any }[] = [];
+let openOrClose = { open: "state_open", close: "state_close" };
+let tmpBuf = { len: 0, buffer: new Uint8Array(0) };
 let md5 = "";
 
 export class network {
     /**
      * 连接服务器
-     * @param host 
-     * @param port 
+     * @param host
+     * @param port
      */
     static connect(host: string, port: number) {
         network.disconnect(true);
@@ -23,31 +22,28 @@ export class network {
         tmpBuf.buffer = new Uint8Array(0);
         let url = "ws://" + host + ":" + port;
         ws = new WebSocket(url);
-        ws.binaryType = 'arraybuffer';
+        ws.binaryType = "arraybuffer";
         ws.onopen = function () {
             // 握手
-            let md5Msg = strencode(JSON.stringify({ "md5": md5 }));
+            let md5Msg = strencode(JSON.stringify({ md5: md5 }));
             let msgLen = 1 + md5Msg.length;
             let buffer = new Uint8Array(5 + md5Msg.length);
-            buffer[0] = msgLen >> 24 & 0xff;
-            buffer[1] = msgLen >> 16 & 0xff;
-            buffer[2] = msgLen >> 8 & 0xff;
+            buffer[0] = (msgLen >> 24) & 0xff;
+            buffer[1] = (msgLen >> 16) & 0xff;
+            buffer[2] = (msgLen >> 8) & 0xff;
             buffer[3] = msgLen & 0xff;
             buffer[4] = 2 & 0xff;
             for (let i = 0; i < md5Msg.length; i++) {
                 buffer[i + 5] = md5Msg[i];
             }
             ws.send(buffer.buffer);
-
         };
 
-        ws.onerror = function () {
-        };
+        ws.onerror = function () {};
 
         ws.onclose = function () {
             network.disconnect(false);
-            msgCache.push({ "id": openOrClose.close, "data": null });
-
+            msgCache.push({ id: openOrClose.close, data: null });
         };
         ws.onmessage = function (event) {
             handleMsg(new Uint8Array(event.data));
@@ -60,10 +56,10 @@ export class network {
      */
     static disconnect(clearMsg: boolean = true) {
         if (ws) {
-            ws.onopen = function () { };
-            ws.onerror = function () { };
-            ws.onclose = function () { };
-            ws.onmessage = function () { };
+            ws.onopen = function () {};
+            ws.onerror = function () {};
+            ws.onclose = function () {};
+            ws.onmessage = function () {};
             ws.close();
             ws = null;
             tmpBuf.len = 0;
@@ -77,12 +73,10 @@ export class network {
         }
     }
 
-
-
     /**
      * 添加网络连接成功的消息监听
-     * @param cb 
-     * @param self 
+     * @param cb
+     * @param self
      */
     static onOpen(cb: (msg?: any) => void, self: any) {
         handlers[openOrClose.open] = cb.bind(self);
@@ -99,8 +93,8 @@ export class network {
 
     /**
      * 添加网络断开的消息监听
-     * @param cb 
-     * @param self 
+     * @param cb
+     * @param self
      */
     static onClose(cb: () => void, self: any) {
         handlers[openOrClose.close] = cb.bind(self);
@@ -117,9 +111,9 @@ export class network {
 
     /**
      * 添加消息监听
-     * @param cmd 
-     * @param cb 
-     * @param self 
+     * @param cmd
+     * @param cb
+     * @param self
      */
     static addHandler(cmd: string, cb: (msg?: any) => void, self: any) {
         handlers[cmd] = cb.bind(self);
@@ -128,7 +122,7 @@ export class network {
 
     /**
      * 移除绑定的消息监听
-     * @param self 
+     * @param self
      */
     static removeThisHandlers(self: any) {
         for (let cmd in bindedObj) {
@@ -141,8 +135,8 @@ export class network {
 
     /**
      * 发送消息
-     * @param cmd 
-     * @param data 
+     * @param cmd
+     * @param data
      */
     static sendMsg(cmd: string, data?: any) {
         if (!ws || ws.readyState !== 1) {
@@ -173,26 +167,23 @@ export class network {
             }
         }
     }
-
 }
-
 
 function encode(cmdIndex: number, data: any) {
     let dataBuf = strencode(JSON.stringify(data));
     let msg_len = dataBuf.length + 3;
     let buffer = new Uint8Array(msg_len + 4);
     let index = 0;
-    buffer[index++] = msg_len >> 24 & 0xff;
-    buffer[index++] = msg_len >> 16 & 0xff;
-    buffer[index++] = msg_len >> 8 & 0xff;
+    buffer[index++] = (msg_len >> 24) & 0xff;
+    buffer[index++] = (msg_len >> 16) & 0xff;
+    buffer[index++] = (msg_len >> 8) & 0xff;
     buffer[index++] = msg_len & 0xff;
     buffer[index++] = 1 & 0xff;
-    buffer[index++] = cmdIndex >> 8 & 0xff;
+    buffer[index++] = (cmdIndex >> 8) & 0xff;
     buffer[index++] = cmdIndex & 0xff;
     copyArray(buffer, index, dataBuf, 0, dataBuf.length);
     return buffer;
 }
-
 
 function handleMsg(data: Uint8Array) {
     try {
@@ -200,10 +191,15 @@ function handleMsg(data: Uint8Array) {
         while (index < data.length) {
             let msgLen = (data[index] << 24) | (data[index + 1] << 16) | (data[index + 2] << 8) | data[index + 3];
             if (data[index + 4] === 1) {
-                msgCache.push({ "id": route[(data[index + 5] << 8) | data[index + 6]], "data": JSON.parse(strdecode(data.subarray(index + 7, index + 4 + msgLen))) });
-            } else if (data[index + 4] === 2) { //握手
+                msgCache.push({
+                    id: route[(data[index + 5] << 8) | data[index + 6]],
+                    data: JSON.parse(strdecode(data.subarray(index + 7, index + 4 + msgLen))),
+                });
+            } else if (data[index + 4] === 2) {
+                //握手
                 handshakeOver(JSON.parse(strdecode(data.subarray(index + 5, index + 4 + msgLen))));
-            } else if (data[index + 4] === 3) {  // 心跳回调
+            } else if (data[index + 4] === 3) {
+                // 心跳回调
                 clearTimeout(heartbeatResTimeoutTimer);
                 heartbeatResTimeoutTimer = null;
             }
@@ -214,7 +210,7 @@ function handleMsg(data: Uint8Array) {
     }
 }
 
-function handshakeOver(msg: { "route": string[], "md5": string, "heartbeat": number }) {
+function handshakeOver(msg: { route: string[]; md5: string; heartbeat: number }) {
     md5 = msg.md5;
     if (msg.route) {
         route = msg.route;
@@ -222,15 +218,15 @@ function handshakeOver(msg: { "route": string[], "md5": string, "heartbeat": num
     if (msg.heartbeat > 0) {
         heartbeatTimer = setInterval(sendHeartbeat, msg.heartbeat * 1000);
     }
-    msgCache.push({ "id": openOrClose.open, "data": null })
+    msgCache.push({ id: openOrClose.open, data: null });
 }
 
 function sendHeartbeat() {
     // 心跳
     let buffer = new Uint8Array(5);
-    buffer[0] = 1 >> 24 & 0xff;
-    buffer[1] = 1 >> 16 & 0xff;
-    buffer[2] = 1 >> 8 & 0xff;
+    buffer[0] = (1 >> 24) & 0xff;
+    buffer[1] = (1 >> 16) & 0xff;
+    buffer[2] = (1 >> 8) & 0xff;
     buffer[3] = 1 & 0xff;
     buffer[4] = 3 & 0xff;
     ws.send(buffer.buffer);
@@ -238,11 +234,10 @@ function sendHeartbeat() {
     if (heartbeatResTimeoutTimer === null) {
         heartbeatResTimeoutTimer = setTimeout(function () {
             network.disconnect(false);
-            msgCache.push({ "id": openOrClose.close, "data": null })
+            msgCache.push({ id: openOrClose.close, data: null });
         }, 5 * 1000);
     }
 }
-
 
 function strencode(str: string) {
     let byteArray: number[] = [];
@@ -260,8 +255,6 @@ function strencode(str: string) {
     }
     return new Uint8Array(byteArray);
 }
-
-
 
 function strdecode(bytes: Uint8Array) {
     let array: number[] = [];

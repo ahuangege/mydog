@@ -1,4 +1,3 @@
-
 import Application from "../application";
 import * as define from "../util/define";
 import * as path from "path";
@@ -29,7 +28,6 @@ export class FrontendServer {
     }
 
     start(cb: Function) {
-
         let self = this;
         let startCb = function () {
             let str = `listening at [${self.app.serverInfo.host}:${self.app.serverInfo.clientPort}]  ${self.app.serverId} (clientPort)`;
@@ -41,10 +39,10 @@ export class FrontendServer {
         let connectorConstructor: I_connectorConstructor = connectorConfig.connector || mydog.connector.Tcp;
 
         new connectorConstructor({
-            "app": this.app,
-            "clientManager": this.clientManager,
-            "config": this.app.someconfig.connector,
-            "startCb": startCb
+            app: this.app,
+            clientManager: this.clientManager,
+            config: this.app.someconfig.connector,
+            startCb: startCb,
         });
     }
 
@@ -63,12 +61,9 @@ export class FrontendServer {
             }
         }
     }
-
 }
 
-function clientOnOffCb() {
-
-}
+function clientOnOffCb() {}
 
 class ClientManager implements I_clientManager {
     private app: Application;
@@ -99,7 +94,7 @@ class ClientManager implements I_clientManager {
                 if (!filename.endsWith(".js")) {
                     return;
                 }
-                let name = path.basename(filename, '.js');
+                let name = path.basename(filename, ".js");
                 let handler = require(path.join(dirName, filename));
                 if (handler.default && typeof handler.default === "function") {
                     self.msgHandler[name] = new handler.default(self.app);
@@ -107,7 +102,6 @@ class ClientManager implements I_clientManager {
             });
         }
     }
-
 
     addClient(client: I_clientSocket) {
         if (client.session) {
@@ -142,7 +136,6 @@ class ClientManager implements I_clientManager {
 
         try {
             this.clientOffCb(session as any);
-
         } catch (err: any) {
             this.app.logger(loggerLevel.error, err);
         }
@@ -181,14 +174,12 @@ class ClientManager implements I_clientManager {
                     client.send(buf.head, buf.msg);
                 }
                 this.app.filter.afterFilter(data.cmd, rsp, session);
-
             } else {
                 if (!client.session.uid) {
                     return;
                 }
                 this.doRemote(data, session, cmdArr);
             }
-
         } catch (e: any) {
             this.app.logger(loggerLevel.error, e);
         }
@@ -197,7 +188,7 @@ class ClientManager implements I_clientManager {
     /**
      * Forward client messages to the backend server
      */
-    private doRemote(msg: { "cmd": number, "msg": Buffer }, session: Session, cmdArr: string[]) {
+    private doRemote(msg: { cmd: number; msg: Buffer }, session: Session, cmdArr: string[]) {
         let id = this.router[cmdArr[0]](session, msg.cmd);
         let socket = this.app.rpcPool.getSocket(id);
         if (!socket) {

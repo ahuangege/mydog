@@ -11,7 +11,7 @@ let maxLen = 0;
 
 export function start(app: Application, cb: () => void) {
     let rpcConfig = app.someconfig.rpc || {};
-    maxLen = rpcConfig.maxLen || define.some_config.SocketBufferMaxLen
+    maxLen = rpcConfig.maxLen || define.some_config.SocketBufferMaxLen;
     let noDelay = rpcConfig.noDelay === false ? false : true;
     tcpServer(app.serverInfo.port, noDelay, startCb, newClientCb);
 
@@ -120,7 +120,7 @@ class RpcServerSocket {
      */
     private registerHandle(msg: Buffer) {
         clearTimeout(this.registerTimer);
-        let data: { "id": string, "serverType": string, "serverToken": string };
+        let data: { id: string; serverType: string; serverToken: string };
         try {
             data = JSON.parse(msg.subarray(1).toString());
         } catch (err) {
@@ -174,7 +174,6 @@ class RpcServerSocket {
             this.maxLen = define.some_config.intervalCacheLen;
         }
 
-
         // Registration is successful, respond
         let buffer = Buffer.allocUnsafe(5);
         buffer.writeUInt32BE(1, 0);
@@ -199,10 +198,13 @@ class RpcServerSocket {
         if (heartbeat < 5) {
             heartbeat = 5;
         }
-        this.heartbeatTimer = setTimeout(() => {
-            this.app.logger(loggerLevel.error, `${meFilename} heartBeat time out, close it: ${this.id}`);
-            this.socket.close();
-        }, heartbeat * 1000 * 2);
+        this.heartbeatTimer = setTimeout(
+            () => {
+                this.app.logger(loggerLevel.error, `${meFilename} heartBeat time out, close it: ${this.id}`);
+                this.socket.close();
+            },
+            heartbeat * 1000 * 2,
+        );
     }
 
     /**
@@ -232,7 +234,6 @@ class RpcServerSocket {
         if (this.nowLen > this.maxLen) {
             this.sendInterval();
         }
-
     }
 
     private sendInterval() {
@@ -241,9 +242,9 @@ class RpcServerSocket {
             const endBuff = arrLen === 1 ? this.sendArr[0] : Buffer.concat(this.sendArr, this.nowLen);
 
             if (arrLen > 4096) {
-                this.sendArr = [];        // 放弃异常膨胀的数组
+                this.sendArr = []; // 放弃异常膨胀的数组
             } else {
-                this.sendArr.length = 0;  // 正常情况复用
+                this.sendArr.length = 0; // 正常情况复用
             }
             this.nowLen = 0;
 

@@ -2,7 +2,6 @@
  * cli command processing module such as mydog list
  */
 
-
 import Application from "../application";
 import * as define from "../util/define";
 import { Master, Master_CLI_Proxy, Master_ServerProxy } from "./master";
@@ -20,7 +19,7 @@ export class MasterCli {
     private master: Master;
     private monitorRequests: { [reqId: number]: requset } = {};
     private reqId: number = 1;
-    private exiting = false;    // 进程是否正在退出
+    private exiting = false; // 进程是否正在退出
     constructor(app: Application, master: Master) {
         this.app = app;
         this.master = master;
@@ -47,19 +46,19 @@ export class MasterCli {
         }
     }
 
-    private send_to_monitor(socket: Master_ServerProxy, msg: { "func": string, "args"?: any }, timeout: number, cb?: Function) {
-        let data = { "T": define.Master_To_Monitor.cliMsg, "msg": msg } as any;
+    private send_to_monitor(socket: Master_ServerProxy, msg: { func: string; args?: any }, timeout: number, cb?: Function) {
+        let data = { T: define.Master_To_Monitor.cliMsg, msg: msg } as any;
         if (cb) {
             let _reqId = this.reqId++;
             data["reqId"] = _reqId;
             let self = this;
             this.monitorRequests[_reqId] = {
-                "cb": cb,
-                "timeOut": setTimeout(function () {
+                cb: cb,
+                timeOut: setTimeout(function () {
                     delete self.monitorRequests[_reqId];
                     cb("time out");
-                }, timeout * 1000)
-            }
+                }, timeout * 1000),
+            };
         }
         socket.send(data);
     }
@@ -69,7 +68,7 @@ export class MasterCli {
         let num = 0;
         for (const [sid, serverProxy] of this.master.getServersMap()) {
             num++;
-            this.send_to_monitor(serverProxy, { "func": "list" }, 10, cb)
+            this.send_to_monitor(serverProxy, { func: "list" }, 10, cb);
         }
         let titles = ["id", "serverType", "pid", "rss(M)", "upTime(d-h-m)"];
         let infos = getListInfo(this.app);
@@ -96,13 +95,13 @@ export class MasterCli {
             num--;
             if (num <= 0) {
                 socket.send({
-                    "reqId": reqId,
-                    "msg": {
-                        "name": self.app.appName,
-                        "env": self.app.env,
-                        "serverTypeSort": serverTypeSort,
-                        "infoArr": serverInfoArr,
-                    }
+                    reqId: reqId,
+                    msg: {
+                        name: self.app.appName,
+                        env: self.app.env,
+                        serverTypeSort: serverTypeSort,
+                        infoArr: serverInfoArr,
+                    },
                 });
             }
         }
@@ -119,24 +118,23 @@ export class MasterCli {
         }
 
         if (this.exiting) {
-            socket.send({ "reqId": reqId });
+            socket.send({ reqId: reqId });
             return;
         }
         this.exiting = true;
 
         for (const [sid, serverProxy] of this.master.getServersMap()) {
-            this.send_to_monitor(serverProxy, { "func": "stop" }, 3600, cb);
+            this.send_to_monitor(serverProxy, { func: "stop" }, 3600, cb);
         }
 
         function cb(err: any, data: any) {
             num--;
             if (num <= 0) {
-                socket.send({ "reqId": reqId });
+                socket.send({ reqId: reqId });
                 exitCall();
             }
         }
     }
-
 
     private func_remove(reqId: number, socket: Master_CLI_Proxy, args: string[]) {
         args = Array.from(new Set(args));
@@ -147,7 +145,7 @@ export class MasterCli {
                 continue;
             }
             num++;
-            this.send_to_monitor(serverProxy, { "func": "remove" }, 3600, cb);
+            this.send_to_monitor(serverProxy, { func: "remove" }, 3600, cb);
         }
         if (num === 0) {
             cb("no server", null);
@@ -155,7 +153,7 @@ export class MasterCli {
         function cb(err: any, data: any) {
             num--;
             if (num <= 0) {
-                socket.send({ "reqId": reqId });
+                socket.send({ reqId: reqId });
             }
         }
     }
@@ -168,7 +166,7 @@ export class MasterCli {
                 continue;
             }
             num++;
-            this.send_to_monitor(serverProxy, { "func": "removeT" }, 3600, cb);
+            this.send_to_monitor(serverProxy, { func: "removeT" }, 3600, cb);
         }
         if (num === 0) {
             cb("no serverType", null);
@@ -176,12 +174,10 @@ export class MasterCli {
         function cb(err: any, data: any) {
             num--;
             if (num <= 0) {
-                socket.send({ "reqId": reqId });
+                socket.send({ reqId: reqId });
             }
         }
     }
-
-
 }
 
 function getListInfo(app: Application) {
@@ -200,11 +196,9 @@ function formatTime(time: number) {
     return days + "-" + hours + "-" + minutes;
 }
 
-
-
 export class MonitorCli {
     private app: Application;
-    private exiting = false;    // 进程是否正在退出
+    private exiting = false; // 进程是否正在退出
     constructor(app: Application) {
         this.app = app;
     }
@@ -221,7 +215,6 @@ export class MonitorCli {
         socket.send(msg);
     }
 
-
     private async func_list(reqId: number, socket: monitor_client_proxy, args: any) {
         let infos = getListInfo(this.app);
         let listFunc = this.app.someconfig.mydogList;
@@ -235,17 +228,17 @@ export class MonitorCli {
         }
 
         let msg = {
-            "T": define.Monitor_To_Master.cliMsg,
-            "reqId": reqId,
-            "msg": infos
+            T: define.Monitor_To_Master.cliMsg,
+            reqId: reqId,
+            msg: infos,
         };
         this.send_to_master(socket, msg);
     }
 
     private async func_stop(reqId: number, socket: monitor_client_proxy, args: any) {
         let msg = {
-            "T": define.Monitor_To_Master.cliMsg,
-            "reqId": reqId,
+            T: define.Monitor_To_Master.cliMsg,
+            reqId: reqId,
         };
         if (this.exiting) {
             return;
@@ -264,8 +257,8 @@ export class MonitorCli {
 
     private async func_remove(reqId: number, socket: monitor_client_proxy, args: any) {
         let msg = {
-            "T": define.Monitor_To_Master.cliMsg,
-            "reqId": reqId,
+            T: define.Monitor_To_Master.cliMsg,
+            reqId: reqId,
         };
         if (this.exiting) {
             return;
@@ -280,13 +273,12 @@ export class MonitorCli {
             this.send_to_master(socket, msg);
             exitCall();
         }
-
     }
 
     private async func_removeT(reqId: number, socket: monitor_client_proxy, args: any) {
         let msg = {
-            "T": define.Monitor_To_Master.cliMsg,
-            "reqId": reqId,
+            T: define.Monitor_To_Master.cliMsg,
+            reqId: reqId,
         };
         if (this.exiting) {
             return;
