@@ -782,86 +782,83 @@ function cli_removeT(opts: { host: string; port: number; token: string; serverTy
     });
 }
 
+/** 命令号就是路由数组下标。完整读取静态数组，遇到无法识别的项时停止生成。 */
+function readCmdRoutes(filepath: string) {
+    const source = fs.readFileSync(filepath, "utf8");
+    let rest = source;
+    const routes: { cmd: string; note: string }[] = [];
+
+    function read(pattern: RegExp) {
+        // 跳过空白、行注释和块注释，每次只从剩余内容的开头匹配。
+        rest = rest.replace(/^(?:\s|\/\/.*|\/\*[\s\S]*?\*\/)*/, "");
+        const match = rest.match(pattern);
+        if (match) {
+            rest = rest.slice(match[0].length);
+        }
+        return match;
+    }
+
+    function fail(message: string) {
+        const line = source.slice(0, source.length - rest.length).split(/\r\n?|\n/).length;
+        abort(`${filepath}:${line} ${message}`);
+    }
+
+    if (!read(/^export\b/) || !read(/^default\b/) || !read(/^\[/)) {
+        fail("Expected export default [ ... ]");
+    }
+    while (!read(/^\]/)) {
+        // 首尾引号必须相同，路由名允许标识符字符（含中文）和点号。
+        const route = read(/^(['"`])([$_\p{ID_Start}][$.\p{ID_Continue}]*)\1/u);
+        if (!route) {
+            fail("Expected a quoted route name or ']'");
+        }
+        const note = rest.match(/^(?:[ \t]*,)?[ \t]*\/\/(.*)/);
+        routes.push({ cmd: route[2], note: note ? note[1].trim() : "" });
+        if (!read(/^,/) && !rest.startsWith("]")) {
+            fail("Expected ',' or ']'");
+        }
+    }
+    read(/^as\s+(?:const\b|string\s*\[\s*\])/);
+    read(/^;/);
+    if (!read(/^$/)) {
+        fail("Unexpected content after the route array");
+    }
+    return routes;
+}
+
 function cli_cmd(lans: string[]) {
     lans = Array.from(new Set(lans));
-    let routePath = "config/sys/route.ts";
-    let serverPath = "config/cmd.ts";
-    let nowPath = process.cwd();
-    let filepath = path.join(nowPath, routePath);
+    const nowPath = process.cwd();
+    const filepath = path.join(nowPath, "config/sys/route.ts");
     if (!fs.existsSync(filepath)) {
         abort("  ->  Not find the script: " + filepath);
     }
-    let readStream = fs.createReadStream(filepath);
-    let read_l = readline.createInterface({ input: readStream });
-
-    let hasStart = false;
-    let cmdObjArr: { cmd: string; note: string }[] = [];
-
-    read_l.on("line", function (line) {
-        line = line.trim();
-        if (line === "") {
-            return;
-        }
-        if (!hasStart) {
-            if (line.indexOf("export") === 0) hasStart = true;
-            return;
-        }
-        if (line.indexOf("]") === 0) {
-            serverCmd();
-            clientCmd();
-            read_l.close();
-            return;
-        }
-        if (line.indexOf('"') !== 0) {
-            return;
-        }
-        line = line.substring(1);
-        let index = line.indexOf('"');
-        if (index === -1) {
-            return;
-        }
-
-        let cmd = line.substring(0, index);
-        let note = "";
-        index = line.indexOf("//");
-        if (index !== -1) {
-            note = line.substring(index + 2).trim();
-        }
-        cmdObjArr.push({ cmd: cmd, note: note });
-    });
-
-    read_l.on("close", function () {
-        console.log("build cmd ok!");
-    });
+    const cmdObjArr = readCmdRoutes(filepath);
+    serverCmd();
+    clientCmd();
+    console.log("build cmd ok!");
 
     function serverCmd() {
         let endStr = `export const enum cmd {\n`;
-        let index = 0;
-        for (let one of cmdObjArr) {
+        for (const [index, one] of cmdObjArr.entries()) {
             if (one.note) {
                 endStr += `\t/**\n\t * ${one.note}\n\t */\n`;
             }
-            let oneStr = one.cmd;
-            if (one.cmd.indexOf(".") !== -1) {
-                let tmpArr = one.cmd.split(".");
-                oneStr = tmpArr[0] + "_" + tmpArr[1] + "_" + tmpArr[2];
-            }
-            endStr += `\t${oneStr} = ${index},\n`;
-            index++;
+            const name = one.cmd.replace(/\./g, "_");
+            endStr += `\t${name} = ${index},\n`;
         }
         endStr += "}";
 
-        let csFilename = path.join(nowPath, serverPath);
-        fs.writeFileSync(csFilename, endStr);
+        fs.writeFileSync(path.join(nowPath, "config/cmd.ts"), endStr);
     }
 
     function clientCmd() {
-        let clipath = path.join(nowPath, "mydog_cli.js");
+        const clipath = path.join(nowPath, "mydog_cli.js");
         if (!fs.existsSync(clipath)) {
             return;
         }
-        let file = require(path.join(nowPath, "mydog_cli.js"));
-        if (file.mydog_cmd && typeof file.mydog_cmd === "function") {
+        const file = require(clipath);
+        if (typeof file.mydog_cmd === "function") {
             file.mydog_cmd(lans, cmdObjArr);
         }
     }
