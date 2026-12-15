@@ -8,12 +8,14 @@ import { TcpClient } from "./tcpClient";
 import * as define from "../util/define";
 import { SocketProxy, loggerLevel, monitor_reg_master, monitor_syncAllServers, monitor_updateServers } from "../util/interfaceDefine";
 import { encodeInnerData } from "./msgCoder";
-import * as rpcClient from "./rpcClient";
 import * as path from "path";
-import { delayMs, randBetweenInt } from "../util/starter";
+import { randBetweenInt } from "../util/starter";
 import { ServerInfo } from "../mydog";
 
 let meFilename = `[${path.basename(__filename, ".js")}.ts]`;
+
+const maxReconnectDelay = 30 * 1000;
+const syncDelay = maxReconnectDelay + 5000; // 等其他节点重连并完成注册
 
 export function start(_app: Application) {
     const recognizeToken = _app.someconfig.recognizeToken || {};
@@ -34,11 +36,9 @@ export class monitor_client_proxy {
     private connectTimeoutTimer: NodeJS.Timeout = null;
 
     private isFirstSyncAll = true;
-    private serversIdMap = new Map<string, ServerInfo>(); // 从 master 那里获得的所有服务器
-
-    private tmpServersIdMap = new Map<string, ServerInfo>(); // 断线重连后，临时存储的最终服务器
-    private delaySyncTimer: NodeJS.Timeout = null as any; // 延迟比对计时器
-    private delayStartTime = 0;
+    private serverIds = new Set<string>(); // 从 Master 同步到本地的节点
+    private pendingRemovals = new Set<string>(); // 重连后暂时缺失的节点
+    private delaySyncTimer: NodeJS.Timeout = null;
 
     constructor(app: Application) {
         this.app = app;
@@ -122,14 +122,14 @@ export class monitor_client_proxy {
         clearTimeout(this.heartbeatTimeoutTimer);
         this.heartbeatTimeoutTimer = null as any;
         clearTimeout(this.delaySyncTimer);
-        this.delaySyncTimer = null as any;
-        this.tmpServersIdMap.clear();
+        this.delaySyncTimer = null;
+        this.pendingRemovals.clear();
         clearTimeout(this.connectTimeoutTimer);
 
         let delayMs = define.some_config.Time.Monitor_Reconnect_Time * 1000 * Math.pow(2, this.reconnectCnt); // 指数退避
         const rand = 0.7 + Math.random() * 0.4;
         delayMs = Math.floor(delayMs * rand); // 随机抖动
-        delayMs = Math.min(delayMs, 30 * 1000); // 封顶
+        delayMs = Math.min(delayMs, maxReconnectDelay);
 
         this.reconnectCnt++;
         this.doConnect(delayMs);
@@ -169,83 +169,47 @@ export class monitor_client_proxy {
         this.socket.send(encodeInnerData(msg));
     }
 
+    private addServers(servers: ServerInfo[]) {
+        for (const one of servers) {
+            this.pendingRemovals.delete(one.id);
+            this.serverIds.add(one.id);
+            this.app.addServer(one);
+        }
+    }
+
     syncAllServers(data: monitor_syncAllServers) {
         this.reconnectCnt = 0;
-
         if (this.isFirstSyncAll) {
-            // 首次，直接抛出所有服务器
             this.isFirstSyncAll = false;
-            for (const one of data.all) {
-                this.serversIdMap.set(one.id, one);
-                this.app.addServer(one);
-            }
-            return;
+        } else {
+            // 每次重连都从收到全量列表起等 35 秒，只延迟删除。
+            clearTimeout(this.delaySyncTimer);
+            this.pendingRemovals = new Set(this.serverIds);
+            this.delaySyncTimer = setTimeout(() => this.checkSyncServers(), syncDelay);
         }
-
-        /**
-         * 断线重连情况，可能是 master 异常，此时本地维护的服务器列表暂时不变，一定时间待master基本同步完后，再比对
-         */
-        this.tmpServersIdMap.clear();
-        for (const one of data.all) {
-            this.tmpServersIdMap.set(one.id, one);
-        }
-
-        this.delayStartTime = Date.now();
-        clearTimeout(this.delaySyncTimer);
-        this.delaySyncTimer = setTimeout(() => {
-            // 5秒内没有 updateServers 更新，则认为master已同步完毕
-            this.checkSyncServers();
-        }, 5000);
+        this.addServers(data.all);
     }
 
     updateServers(data: monitor_updateServers) {
-        if (this.delaySyncTimer) {
-            // 待比对中，临时存储
-            for (const one of data.update) {
-                this.tmpServersIdMap.set(one.id, one);
-            }
-            for (const sid of data.del) {
-                this.tmpServersIdMap.delete(sid);
-            }
-
-            if (Date.now() - this.delayStartTime > 35 * 1000) {
-                // 延迟已足够久，开始比对
-                this.checkSyncServers();
+        this.addServers(data.update);
+        for (const sid of data.del) {
+            if (this.delaySyncTimer) {
+                this.pendingRemovals.add(sid);
             } else {
-                this.delaySyncTimer.refresh();
-            }
-        } else {
-            for (const one of data.update) {
-                this.serversIdMap.set(one.id, one);
-                this.app.addServer(one);
-            }
-            for (const sid of data.del) {
-                this.serversIdMap.delete(sid);
+                this.serverIds.delete(sid);
                 this.app.removeServer(sid);
             }
         }
     }
 
-    /** 比对 */
+    /** 只移除等待结束时仍未注册的节点。 */
     checkSyncServers() {
         clearTimeout(this.delaySyncTimer);
-        this.delaySyncTimer = null as any;
-
-        const oldMap = this.serversIdMap;
-        this.serversIdMap = this.tmpServersIdMap;
-        this.tmpServersIdMap = new Map();
-
-        for (const [sid] of oldMap) {
-            if (!this.serversIdMap.has(sid)) {
-                this.app.removeServer(sid);
-            }
+        this.delaySyncTimer = null;
+        for (const sid of this.pendingRemovals) {
+            this.serverIds.delete(sid);
+            this.app.removeServer(sid);
         }
-
-        for (const [sid, one] of this.serversIdMap) {
-            const old = oldMap.get(sid);
-            if (!old || old.host !== one.host || old.port !== one.port) {
-                this.app.addServer(one);
-            }
-        }
+        this.pendingRemovals.clear();
     }
 }
