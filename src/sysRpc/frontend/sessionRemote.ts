@@ -15,9 +15,9 @@ export default class SessionRemote {
         this.app = app;
     }
 
-    async getSession(uid: number) {
+    async getSession(uid: number, sessionId?: number) {
         const session = this.app.getSession(uid) as Session;
-        if (!session) {
+        if (!session || (sessionId !== undefined && session.sessionId !== sessionId)) {
             return null;
         }
         return session.getSettings();

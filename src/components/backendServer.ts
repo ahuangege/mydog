@@ -9,11 +9,18 @@ import * as protocol from "../connector/protocol";
 import { Session, initSessionApp } from "./session";
 import { I_encodeDecodeConfig } from "../mydog";
 
+interface SessionFetch {
+    sid: string;
+    sessionId: number;
+    version: number;
+    promise?: Promise<Session>;
+}
+
 export class BackendServer {
     private app: Application;
     private msgHandler: { [filename: string]: any } = {};
     private sessionMap = new Map<number, Session>();
-    private sessionFetchingMap = new Map<number, Promise<void>>();
+    private sessionFetchingMap = new Map<number, SessionFetch>();
     private sessionExpireMap = new Map<number, Set<number>>(); // 每5秒一个桶
     private expireTime = 0; // session 过期时间
     private needSession = true; // 是否需要同步前端session
@@ -75,22 +82,26 @@ export class BackendServer {
         const cmd = msg.readUInt16BE(1);
         const uid = msg.readUint32BE(3);
         const version = msg.readUint32BE(7);
-        const data = this.app.msgDecode(cmd, msg.subarray(11));
+        const sessionId = msg.readUInt32BE(11);
+        const data = this.app.msgDecode(cmd, msg.subarray(15));
         const cmdArr = this.app.routeConfig2[cmd];
 
         let session = this.getSession(uid);
-        if (this.needSession) {
-            if (!session || session.version !== version || session.sid !== id) {
-                session = await this.fetchSession(uid, id);
-            }
-        } else {
-            if (!session || session.sid !== id) {
-                session = this.fetchNoNeedSession(uid, id);
-            }
+        if (session && (session.sid !== id || session.sessionId !== sessionId)) {
+            // 旧 handler 可能仍持有该对象，不能把它改成新连接的 Session。
+            this.delSession(session);
+            session = null;
         }
 
-        if (!session) {
-            return;
+        if (this.needSession && (!session || session.version !== version)) {
+            session = await this.fetchSession(uid, id, sessionId, version);
+            if (!session || session !== this.getSession(uid) || session.version !== version) {
+                return;
+            }
+        } else if (!session) {
+            session = new Session(id, sessionId);
+            session.uid = uid;
+            this.addSession(session);
         }
 
         this.updateSession(session);
@@ -170,67 +181,49 @@ export class BackendServer {
         }
     }
 
-    fetchNoNeedSession(uid: number, sid: string) {
-        let session = this.getSession(uid);
-        if (!session) {
-            session = new Session(sid);
-            session.uid = uid;
-            this.addSession(session);
-        } else {
-            session.sid = sid;
-        }
-        return session;
-    }
-
-    async fetchSession(uid: number, sid: string): Promise<Session> {
+    private fetchSession(uid: number, sid: string, sessionId: number, version: number): Promise<Session> {
         const fetching = this.sessionFetchingMap.get(uid);
-        if (fetching) {
-            await fetching;
-            return this.getSession(uid);
+        if (fetching && fetching.sid === sid && fetching.sessionId === sessionId && fetching.version === version) {
+            return fetching.promise;
         }
 
-        const promise = this.loadSession(uid, sid);
-        this.sessionFetchingMap.set(uid, promise);
-
-        await promise;
-        if (this.sessionFetchingMap.get(uid) === promise) {
-            this.sessionFetchingMap.delete(uid);
-        }
-        return this.getSession(uid);
+        const request: SessionFetch = { sid, sessionId, version };
+        this.sessionFetchingMap.set(uid, request);
+        request.promise = this.loadSession(uid, request);
+        return request.promise;
     }
 
-    async loadSession(uid: number, sid: string) {
-        const promise = new Promise<void>(async (resolve) => {
-            let getOk = false;
-            try {
-                if (this.app.rpcPool.getSocket(sid)) {
-                    const info = await this.app.sysRpc(sid).frontend.sessionRemote.getSession(uid);
-                    if (info) {
-                        getOk = true;
-                        let session = this.getSession(uid);
-                        if (session) {
-                            session.sid = sid;
-                            session.syncSettings(info);
-                            this.updateSession(session);
-                        } else {
-                            session = new Session(sid);
-                            session.uid = uid;
-                            session.syncSettings(info);
-                            this.addSession(session);
-                        }
-                    }
-                }
-            } catch (err: any) {
-                this.app.logger(loggerLevel.error, err);
-            } finally {
-                if (!getOk) {
-                    this.delSession(this.getSession(uid));
-                }
-                resolve(null);
+    private async loadSession(uid: number, request: SessionFetch): Promise<Session> {
+        const { sid, sessionId, version } = request;
+        try {
+            if (!this.app.rpcPool.getSocket(sid)) {
+                return null;
             }
-        });
-
-        return promise;
+            const info = await this.app.sysRpc(sid).frontend.sessionRemote.getSession(uid, sessionId);
+            // 旧查询不能修改或删除新查询的缓存。
+            if (this.sessionFetchingMap.get(uid) !== request) {
+                return null;
+            }
+            let session = this.getSession(uid);
+            if (!info || info.sessionId !== sessionId || info.version !== version) {
+                this.delSession(session);
+                return null;
+            }
+            if (!session) {
+                session = new Session(sid, sessionId);
+                session.uid = uid;
+                this.addSession(session);
+            }
+            session.syncSettings(info);
+            return session;
+        } catch (err: any) {
+            this.app.logger(loggerLevel.error, err);
+            return null;
+        } finally {
+            if (this.sessionFetchingMap.get(uid) === request) {
+                this.sessionFetchingMap.delete(uid);
+            }
+        }
     }
 
     getSession(uid: number) {

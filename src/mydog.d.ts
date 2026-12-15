@@ -248,6 +248,11 @@ export interface Session {
     readonly sid: string;
 
     /**
+     * 前端服分配的连接编号。重连后会变化，需与 sid 一起使用。
+     */
+    readonly sessionId: number;
+
+    /**
      * 设置键值对
      */
     set(value: { [key: string]: any }): void;
@@ -476,7 +481,7 @@ export interface I_recognizeTokenConfig {
  */
 export interface I_sessionConfig {
     /**
-     * 不需要同步 session 的后端服务器类型（默认同步。 不同步时只有 uid sid 可用）
+     * 不需要同步 session 的后端服务器类型（默认同步。不同步时只有 uid、sid、sessionId 可用）
      */
     noNeedSyncServerTypes?: string[];
     /**

@@ -202,12 +202,14 @@ class ClientManager implements I_clientManager {
             this.app.logger(loggerLevel.error, `${meFilename} illegal doRemote`);
             return;
         }
-        let buf = Buffer.allocUnsafe(15);
-        buf.writeUInt32BE(11 + msg.msg.length, 0);
+        // 长度(4) + 类型(1) + cmd(2) + uid(4) + version(4) + sessionId(4)
+        let buf = Buffer.allocUnsafe(19);
+        buf.writeUInt32BE(15 + msg.msg.length, 0);
         buf.writeUInt8(define.Rpc_Msg.clientMsgIn, 4);
         buf.writeUInt16BE(msg.cmd, 5);
         buf.writeUInt32BE(session.uid, 7);
         buf.writeUInt32BE(session.version, 11);
+        buf.writeUInt32BE(session.sessionId, 15);
         socket.send(buf, msg.msg);
     }
 }

@@ -2,10 +2,20 @@
  * session class. The front-end server represents the client connection, and the back-end server is a copy of some data
  */
 
+import { randomBytes } from "crypto";
 import { I_clientSocket } from "../mydog";
 import Application from "../application";
 
 let app: Application;
+
+// 每个前端进程从随机位置开始递增，降低重启后复用旧连接编号的概率。
+let lastSessionId = randomBytes(4).readUInt32BE(0);
+function nextSessionId() {
+    if (lastSessionId === 0xffffffff) {
+        lastSessionId = 0;
+    }
+    return ++lastSessionId;
+}
 
 export function initSessionApp(_app: Application) {
     app = _app;
@@ -13,7 +23,8 @@ export function initSessionApp(_app: Application) {
 
 export class Session {
     uid: number = 0; // The bound uid, the unique identifier of the player
-    sid: string = ""; // Front-end server id
+    readonly sid: string; // Front-end server id
+    readonly sessionId: number; // 同一前端服上的连接编号，重连时重新分配
     version = 1;
 
     private settings: { [key: string]: any } = {}; // user set,get
@@ -23,8 +34,9 @@ export class Session {
 
     expireTime: number = 0; // 过期时间戳
 
-    constructor(sid: string = "") {
+    constructor(sid: string = "", sessionId: number = nextSessionId()) {
         this.sid = sid;
+        this.sessionId = sessionId;
     }
 
     /**
@@ -118,7 +130,7 @@ export class Session {
     }
 
     getSettings() {
-        return { version: this.version, settings: this.settings };
+        return { sessionId: this.sessionId, version: this.version, settings: this.settings };
     }
 
     syncSettings(info: { version: number; settings: { [key: string]: any } }) {
