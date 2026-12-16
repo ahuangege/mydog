@@ -5,9 +5,10 @@ import * as fs from "fs";
 import { loggerLevel } from "../util/interfaceDefine";
 import { Session, initSessionApp } from "./session";
 import * as protocol from "../connector/protocol";
+import { ConnectorTcp } from "../connector/connectorProxyTcp";
+import { I_encodeDecodeConfig, I_clientManager, I_clientSocket } from "../mydog";
+
 let meFilename = `[${path.basename(__filename, ".js")}.ts]`;
-import * as mydog from "../mydogIndex";
-import { I_encodeDecodeConfig, I_clientManager, I_clientSocket, I_connectorConstructor } from "../mydog";
 
 export class FrontendServer {
     private app: Application;
@@ -35,8 +36,8 @@ export class FrontendServer {
             cb && cb();
         };
 
-        let connectorConfig = this.app.someconfig.connector || {};
-        let connectorConstructor: I_connectorConstructor = connectorConfig.connector || mydog.connector.Tcp;
+        const connectorConfig = this.app.someconfig.connector || {};
+        const connectorConstructor = connectorConfig.connector || ConnectorTcp;
 
         new connectorConstructor({
             app: this.app,

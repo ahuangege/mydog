@@ -67,6 +67,40 @@ test("mydog start 传递子进程退出码，其他节点成功和后台模式�
     assert.match(result.stderr, /id=bad.*exit code 7/);
 });
 
+test("从包入口启动网关时默认使用 TCP，并保留显式指定的连接器", (t) => {
+    const { cwd } = setup(t);
+    fs.writeFileSync(path.join(cwd, "config/sys/master.js"), 'exports.default = { development: { id: "master" } };');
+    fs.writeFileSync(path.join(cwd, "config/sys/route.js"), "exports.default = [];");
+    const gate = { id: "gate-1", host: "127.0.0.1", port: 4000, clientPort: 4001, frontend: true };
+    fs.writeFileSync(path.join(cwd, "config/sys/servers.js"), `exports.default = { development: { gate: [${JSON.stringify(gate)}] } };`);
+    // 每种配置都从新进程加载包入口，避免模块缓存掩盖循环引用。
+    const script = `
+        const mydog = require(${JSON.stringify(require.resolve(".."))});
+        const mode = process.argv.pop();
+        const app = mydog.createApp();
+        app.setConfig("recognizeToken", { useMonitor: false });
+        if (mode === "heartbeat") app.setConfig("connector", { heartbeat: 60 });
+        if (mode === "Tcp" || mode === "Ws") app.setConfig("connector", { connector: mydog.connector[mode] });
+
+        const net = require("node:net");
+        const http = require("node:http");
+        const listen = net.Server.prototype.listen;
+        net.Server.prototype.listen = function (port, ready) {
+            return listen.call(this, 0, "127.0.0.1", () => {
+                ready();
+                if (port === app.serverInfo.clientPort) {
+                    process.exit((this instanceof http.Server) === (mode === "Ws") ? 0 : 2);
+                }
+            });
+        };
+        app.start();`;
+    fs.writeFileSync(path.join(cwd, "app.js"), script);
+    for (const mode of ["default", "heartbeat", "Tcp", "Ws"]) {
+        const result = runNode(["app.js", "id=gate-1", mode], { cwd });
+        assert.equal(result.status, 0, mode + " " + result.stderr);
+    }
+});
+
 test("TCP 和 WebSocket 监听端口占用时返回 1", () => {
     const script = `
         const net = require("node:net");
