@@ -8,7 +8,7 @@ const SessionRemote = require("../lib/sysRpc/frontend/sessionRemote").default;
 
 function setup(t, sync = true) {
     // 在内存中连接前后端，保留实际转发帧和 Session 查询逻辑。
-    const timer = t.mock.method(global, "setInterval", () => {});
+    t.mock.timers.enable({ apis: ["setInterval"] });
     const handled = [];
     const app = {
         base: __dirname,
@@ -18,9 +18,9 @@ function setup(t, sync = true) {
         rpcPool: { getSocket: () => ({}) },
         sysRpc: () => ({ frontend: { sessionRemote: remote } }),
         filter: { beforeFilter: async () => true, afterFilter() {} },
+        logger() {},
     };
     const backend = new BackendServer(app);
-    timer.mock.restore();
     backend.msgHandler.main = {
         read(msg, session) {
             handled.push([msg, session.sid, session.get("role")]);
@@ -46,9 +46,9 @@ function setup(t, sync = true) {
             }),
         },
     });
-    function login(role, sid = "A", sessionId) {
+    function login(role, sid = "A", sessionId, uid = 42) {
         current = new Session(sid, sessionId);
-        current.uid = 42;
+        current.uid = uid;
         current.set({ role });
         return current;
     }
@@ -64,8 +64,46 @@ function setup(t, sync = true) {
         lookup.mock.mockImplementationOnce(() => pending);
         return release;
     }
-    return { login, send, lookup, delayNextLookup, handled, cached: () => backend.getSession(42) };
+    return { backend, login, send, lookup, delayNextLookup, handled, cached: () => backend.getSession(42) };
 }
+
+function fillCache(backend, first, last) {
+    for (let uid = first; uid <= last; uid++) {
+        const session = new Session("A", uid);
+        session.uid = uid;
+        backend.addSession(session);
+    }
+}
+
+test("刷新和新增 Session 同批返回时，达到清理门槛也能处理两条消息", async (t) => {
+    const { backend, login, send, handled } = setup(t);
+    fillCache(backend, 1, 3199);
+    login("refreshed", "A", 42);
+    const refresh = send(1);
+    login("new", "A", 3200, 3200);
+    await Promise.all([refresh, send(2)]);
+    assert.deepEqual(handled, [
+        [1, "A", "refreshed"],
+        [2, "A", "new"],
+    ]);
+    assert.equal(backend.sessionMap.size, 3200);
+    t.mock.timers.tick(1000);
+    assert.equal(backend.sessionMap.size, 2900);
+});
+
+test("每秒检查缓存容量，未达到门槛时不清理，突增后一次淘汰最早的一批", (t) => {
+    const { backend } = setup(t);
+    fillCache(backend, 1, 3199);
+    t.mock.timers.tick(1000);
+    assert.equal(backend.sessionMap.size, 3199);
+    fillCache(backend, 3200, 5000);
+    t.mock.timers.tick(999);
+    assert.equal(backend.sessionMap.size, 5000);
+    t.mock.timers.tick(1);
+    assert.equal(backend.sessionMap.size, 2900);
+    assert.equal(backend.getSession(2100), undefined);
+    assert.ok(backend.getSession(2101));
+});
 
 test("同一连接复用查询，修改版本后刷新，同 UID 重登隔离本地数据", async (t) => {
     const { login, send, lookup, handled, cached } = setup(t);
@@ -89,36 +127,72 @@ test("同一连接复用查询，修改版本后刷新，同 UID 重登隔离本
     assert.equal(lookup.mock.callCount(), 3);
 });
 
-test("切换网关时即使连接编号相同，也不能复用旧查询", async (t) => {
-    const { login, send, delayNextLookup, handled, cached } = setup(t);
-    const original = login("old", "A", 123);
+for (const [name, sid, sessionId] of [
+    ["切换网关且连接编号相同", "B", 123],
+    ["同一网关重新登录", "A", 456],
+]) {
+    test(name + "时，旧查询不能复用或覆盖新连接的缓存", async (t) => {
+        const { login, send, lookup, delayNextLookup, handled, cached } = setup(t);
+        const original = login("old", "A", 123);
+        const release = delayNextLookup();
+        const slow = send(1);
+        login("new", sid, sessionId);
+        const next = send(2);
+        assert.equal(lookup.mock.callCount(), 2);
+        await next;
+        release(original.getSettings());
+        await slow;
+        assert.deepEqual(handled, [[2, sid, "new"]]);
+        assert.equal(cached().sid, sid);
+        assert.equal(cached().sessionId, sessionId);
+        assert.equal(cached().get("role"), "new");
+    });
+}
+
+test("查询期间前端再次更新 Session，使用返回的版本处理消息并缓存", async (t) => {
+    const { login, send, lookup, delayNextLookup, handled, cached } = setup(t);
+    const session = login("old");
+    await send(1);
+    const original = cached();
+    session.set({ role: "next" });
     const release = delayNextLookup();
-    const slow = send(1);
-    login("new", "B", 123);
-    await send(2);
-    release(original.getSettings());
-    await slow;
-    assert.deepEqual(handled, [[2, "B", "new"]]);
-    assert.equal(cached().sid, "B");
+    const pending = send(2);
+    session.set({ role: "latest" });
+    release(session.getSettings());
+    await pending;
+    assert.deepEqual(handled, [
+        [1, "A", "old"],
+        [2, "A", "latest"],
+    ]);
+    assert.equal(cached(), original);
+    assert.equal(cached().version, session.version);
+    await send(3);
+    assert.equal(lookup.mock.callCount(), 2);
 });
 
-test("同一连接开始新版本查询后，旧请求直接结束且不删除新缓存", async (t) => {
-    const { login, send, delayNextLookup, handled, cached } = setup(t);
+test("同一连接的不同版本共用查询，返回旧版本时两条消息都处理，下次再刷新", async (t) => {
+    const { login, send, lookup, delayNextLookup, handled, cached } = setup(t);
     const session = login("old");
     const snapshot = structuredClone(session.getSettings());
     const release = delayNextLookup();
-    const slow = send(1);
+    const first = send(1);
     session.set({ role: "new" });
-    await send(2);
+    const second = send(2);
     release(snapshot);
-    await slow;
-    assert.equal(cached().get("role"), "new");
-    assert.deepEqual(handled, [[2, "A", "new"]]);
+    await Promise.all([first, second]);
+    assert.equal(lookup.mock.callCount(), 1);
+    assert.deepEqual(handled, [
+        [1, "A", "old"],
+        [2, "A", "old"],
+    ]);
+    assert.equal(cached().version, snapshot.version);
+    await send(3);
+    assert.equal(lookup.mock.callCount(), 2);
+    assert.deepEqual(handled.at(-1), [3, "A", "new"]);
+    assert.equal(cached().version, session.version);
 });
 
 for (const [name, result] of [
-    ["版本偏大", { version: 4 }],
-    ["版本偏小", { version: 2 }],
     ["连接编号不同", { sessionId: 456 }],
     ["前端已无该连接", null],
 ]) {

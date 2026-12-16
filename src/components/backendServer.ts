@@ -12,7 +12,6 @@ import { I_encodeDecodeConfig } from "../mydog";
 interface SessionFetch {
     sid: string;
     sessionId: number;
-    version: number;
     promise?: Promise<Session>;
 }
 
@@ -50,6 +49,8 @@ export class BackendServer {
 
         setInterval(() => {
             this.checkExpire();
+            // 统一在定时器里清理，避免新增 Session 时淘汰同批请求刚刷新的缓存。
+            this.checkCacheTooMuch();
         }, 1000);
         this.checkExpire();
     }
@@ -93,9 +94,10 @@ export class BackendServer {
             session = null;
         }
 
+        // 版本号只用于判断是否刷新缓存，查询期间前端可能再次更新 Session。
         if (this.needSession && (!session || session.version !== version)) {
-            session = await this.fetchSession(uid, id, sessionId, version);
-            if (!session || session !== this.getSession(uid) || session.version !== version) {
+            session = await this.fetchSession(uid, id, sessionId);
+            if (!session || session !== this.getSession(uid)) {
                 return;
             }
         } else if (!session) {
@@ -181,20 +183,20 @@ export class BackendServer {
         }
     }
 
-    private fetchSession(uid: number, sid: string, sessionId: number, version: number): Promise<Session> {
+    private fetchSession(uid: number, sid: string, sessionId: number): Promise<Session> {
         const fetching = this.sessionFetchingMap.get(uid);
-        if (fetching && fetching.sid === sid && fetching.sessionId === sessionId && fetching.version === version) {
+        if (fetching && fetching.sid === sid && fetching.sessionId === sessionId) {
             return fetching.promise;
         }
 
-        const request: SessionFetch = { sid, sessionId, version };
+        const request: SessionFetch = { sid, sessionId };
         this.sessionFetchingMap.set(uid, request);
         request.promise = this.loadSession(uid, request);
         return request.promise;
     }
 
     private async loadSession(uid: number, request: SessionFetch): Promise<Session> {
-        const { sid, sessionId, version } = request;
+        const { sid, sessionId } = request;
         try {
             if (!this.app.rpcPool.getSocket(sid)) {
                 return null;
@@ -205,7 +207,7 @@ export class BackendServer {
                 return null;
             }
             let session = this.getSession(uid);
-            if (!info || info.sessionId !== sessionId || info.version !== version) {
+            if (!info || info.sessionId !== sessionId) {
                 this.delSession(session);
                 return null;
             }
@@ -250,8 +252,6 @@ export class BackendServer {
             this.sessionExpireMap.set(session.expireTime, set);
         }
         set.add(session.uid);
-
-        this.checkCacheTooMuch();
     }
 
     updateSession(session: Session) {
@@ -296,20 +296,17 @@ export class BackendServer {
             return;
         }
 
+        const deleteCount = this.sessionMap.size - this.maxCacheCount + 100;
         let delCnt = 0;
-        for (const [time, set] of this.sessionExpireMap) {
+        for (const set of this.sessionExpireMap.values()) {
             for (const uid of set) {
                 this.delSession(this.getSession(uid));
                 delCnt++;
-                if (delCnt >= 300) {
-                    break;
+                if (delCnt >= deleteCount) {
+                    this.app.logger(loggerLevel.info, "backend sessionCacheDel:" + delCnt);
+                    return;
                 }
             }
-
-            if (delCnt >= 300) {
-                break;
-            }
         }
-        this.app.logger(loggerLevel.info, "backend sessionCacheDel:" + delCnt);
     }
 }
