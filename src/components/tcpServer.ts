@@ -17,8 +17,8 @@ export default function tcpServer(port: number, noDelay: boolean, startCb: () =>
         .listen(port, startCb);
 
     svr.on("error", (err) => {
-        console.log(err);
-        process.exit();
+        console.error(err);
+        process.exit(1);
     });
     svr.on("close", () => {});
 }

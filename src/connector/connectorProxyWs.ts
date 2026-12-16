@@ -371,8 +371,8 @@ function wsServer(port: number, config: I_connectorConfig, startCb: () => void, 
         newClientCb(new WsSocket(socket, req.connection.remoteAddress as string));
     });
     server.on("error", (err) => {
-        console.log(err);
-        process.exit();
+        console.error(err);
+        process.exit(1);
     });
     server.on("close", () => {});
     httpServer.listen(port, startCb);

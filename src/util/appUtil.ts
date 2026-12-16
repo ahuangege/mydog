@@ -92,7 +92,7 @@ function loadCfgFile(app: Application, file: "master" | "servers" | "route") {
         return require(filePath).default;
     } catch (err) {
         console.error(err);
-        process.exit();
+        process.exit(1);
     }
 }
 
@@ -101,7 +101,7 @@ function loadMasterConfig(app: Application) {
     const cfg: Record<string, ServerInfo> = loadCfgFile(app, "master");
     if (!cfg[env]) {
         console.error(new Error("ERROR-- no such environment: master.ts " + env));
-        process.exit();
+        process.exit(1);
     }
     app.masterConfig = cfg[env];
 }
@@ -177,8 +177,7 @@ let processArgs = function (app: Application, args: I_startArg) {
         for (let serverType in app.serversConfig) {
             if (serverType === some_config.master) {
                 console.error(new Error("ERROR-- normal server cannot use serverType 'master' "));
-                process.exit();
-                return;
+                process.exit(1);
             }
             for (let one of app.serversConfig[serverType]) {
                 if (one.id === app.serverId) {
@@ -201,12 +200,11 @@ let processArgs = function (app: Application, args: I_startArg) {
 
             if (!serverConfig.id || !serverConfig.host || !serverConfig.port || !serverConfig.serverType) {
                 console.error(new Error("ERROR-- lack args " + JSON.stringify(args)));
-                process.exit();
+                process.exit(1);
             }
             if (serverConfig.serverType === some_config.master) {
                 console.error(new Error("ERROR-- cannot use serverType 'master' "));
-                process.exit();
-                return;
+                process.exit(1);
             }
         }
 

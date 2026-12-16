@@ -105,8 +105,7 @@ class Commond {
     addCommond(cmd: I_commond) {
         for (let one of this.cmdArr) {
             if (one.name === cmd.name) {
-                console.log(`\n   Error: [Cmd already exists] cmd -> ${cmd.name}\n`);
-                process.exit();
+                abort(`\n   Error: [Cmd already exists] cmd -> ${cmd.name}\n`);
             }
         }
         for (let i = 0; i < cmd.options.length; i++) {
@@ -114,12 +113,10 @@ class Commond {
             for (let j = i + 1; j < cmd.options.length; j++) {
                 let two = cmd.options[j];
                 if (two.opt === one.opt) {
-                    console.log(`\n   Error: [Option.opt already exists] cmd -> ${cmd.name}, opt -> ${one.opt}\n`);
-                    process.exit();
+                    abort(`\n   Error: [Option.opt already exists] cmd -> ${cmd.name}, opt -> ${one.opt}\n`);
                 }
                 if (two.name === one.name) {
-                    console.log(`\n   Error: [Option.name already exists] cmd -> ${cmd.name}, name -> ${one.name}\n`);
-                    process.exit();
+                    abort(`\n   Error: [Option.name already exists] cmd -> ${cmd.name}, name -> ${one.name}\n`);
                 }
             }
         }
@@ -158,8 +155,7 @@ class Commond {
             }
         }
         if (!cmd) {
-            console.log(`\n   Error: [Cmd not exists] ${cmdName}\n`);
-            return;
+            abort(`\n   Error: [Cmd not exists] ${cmdName}\n`);
         }
         if (argvArr.includes("--help")) {
             this.print_des(cmdName);
@@ -182,8 +178,7 @@ class Commond {
                 }
             }
             if (!option) {
-                console.log(`\n   Error: [No such option] ${str}\n`);
-                process.exit();
+                abort(`\n   Error: [No such option] ${str}\n`);
             }
             if (option.type === "bool") {
                 keyDic[option.name] = true;
@@ -193,8 +188,7 @@ class Commond {
             if (option.type === "string") {
                 let str2 = argvArr[i + 1];
                 if (!str2 || str2.startsWith("-")) {
-                    console.log(`\n   Error: [Wrong option input] ${str} ${str2 || ""}\n`);
-                    process.exit();
+                    abort(`\n   Error: [Wrong option input] ${str} ${str2 || ""}\n`);
                 }
                 keyDic[option.name] = str2;
                 i += 2;
@@ -203,13 +197,11 @@ class Commond {
             if (option.type === "number") {
                 let str2 = argvArr[i + 1];
                 if (!str2 || str2.startsWith("-")) {
-                    console.log(`\n   Error: [Wrong option input] ${str} ${str2 || ""}\n`);
-                    process.exit();
+                    abort(`\n   Error: [Wrong option input] ${str} ${str2 || ""}\n`);
                 }
                 let numVal = Number(str2);
                 if (isNaN(numVal)) {
-                    console.log(`\n   Error: [Wrong option input] ${str} ${str2 || ""}\n`);
-                    process.exit();
+                    abort(`\n   Error: [Wrong option input] ${str} ${str2 || ""}\n`);
                 }
                 keyDic[option.name] = numVal;
                 i += 2;
@@ -225,8 +217,7 @@ class Commond {
                 continue;
             }
             if (one.mustNeed) {
-                console.log(`\n   Error: [Need option] ${one.opt}\n`);
-                process.exit();
+                abort(`\n   Error: [Need option] ${one.opt}\n`);
             } else if (one.default !== undefined) {
                 keyDic[one.name] = one.default;
             }
@@ -262,8 +253,7 @@ class Commond {
             }
         }
         if (!cmd) {
-            console.log(`\n   Error: [Cmd not exists] cmd -> ${cmdName}\n`);
-            return;
+            abort(`\n   Error: [Cmd not exists] cmd -> ${cmdName}\n`);
         }
         console.log(``);
         console.log(` Cmd: ${this.baseName} ${cmd.name}`);
@@ -541,26 +531,35 @@ function cli_start(opts: I_startArg) {
     }
 
     if (opts.daemon) {
-        console.log("The application is running in the background now.\n");
         setTimeout(() => {
-            process.exit(0);
+            if (!process.exitCode) {
+                console.log("The application is running in the background now.\n");
+            }
         }, 1000);
     }
 
     function startSvr(params: string[]) {
-        let ls;
+        const child = spawn(process.execPath, params, {
+            detached: opts.daemon,
+            stdio: opts.daemon ? "ignore" : ["pipe", "inherit", "inherit"],
+            windowsHide: true,
+        });
         if (opts.daemon) {
-            ls = spawn(process.execPath, params, { detached: true, stdio: "ignore" });
-            ls.unref();
-        } else {
-            ls = spawn(process.execPath, params);
-            ls.stdout.on("data", function (data) {
-                console.log(data.toString());
-            });
-            ls.stderr.on("data", function (data) {
-                console.log(data.toString());
-            });
+            child.unref();
         }
+        child.on("error", (err) => {
+            console.error(err);
+            process.exitCode = 1;
+        });
+        child.on("exit", (code) => {
+            // 启动多个节点时，后续正常退出不能覆盖之前的失败。
+            if (code !== 0) {
+                process.exitCode = code || 1;
+                if (opts.daemon) {
+                    console.error(`Failed to start ${params.join(" ")}, exit code ${process.exitCode}`);
+                }
+            }
+        });
     }
 }
 
@@ -726,7 +725,7 @@ function cli_stop(opts: { host: string; port: number; token: string }) {
                 if (err) {
                     return abort(err);
                 }
-                abort("the application has stopped, please confirm!");
+                success("the application has stopped, please confirm!");
             });
         });
     });
@@ -753,7 +752,7 @@ function cli_remove(opts: { host: string; port: number; token: string; serverIds
                 if (err) {
                     return abort(err);
                 }
-                abort("the servers have been removed, please confirm!");
+                success("the servers have been removed, please confirm!");
             });
         });
     });
@@ -776,7 +775,7 @@ function cli_removeT(opts: { host: string; port: number; token: string; serverTy
                 if (err) {
                     return abort(err);
                 }
-                abort("the serverTypes have been removed, please confirm!");
+                success("the serverTypes have been removed, please confirm!");
             });
         });
     });
@@ -866,7 +865,12 @@ function cli_cmd(lans: string[]) {
 
 //#endregion
 
-function abort(str: string = "") {
+function success(message: string): never {
+    console.log(message);
+    process.exit(0);
+}
+
+function abort(str: string = ""): never {
     console.error(str);
     process.exit(1);
 }
