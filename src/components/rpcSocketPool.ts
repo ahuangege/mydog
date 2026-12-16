@@ -27,5 +27,5 @@ export class RpcSocketPool {
 }
 
 export interface I_RpcSocket {
-    send(data: Buffer, data2?: Buffer, data3?: Buffer): void;
+    send(data: Buffer, data2?: Buffer, data3?: Buffer, immediate?: boolean): void;
 }

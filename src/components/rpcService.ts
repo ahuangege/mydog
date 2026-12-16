@@ -90,7 +90,7 @@ export async function handleMsgAwait(sid: string, bufAll: Buffer) {
             data = null;
         }
         let bufEnd = timeoutUtil.getRpcMsg({ id: rpcMsg.id, err: hasErr ? 1 : undefined }, data);
-        timeoutUtil.sendTo(sid, null, bufEnd);
+        timeoutUtil.sendTo(sid, null, bufEnd, !!rpcMsg.isSys);
     }
 }
 
@@ -318,7 +318,7 @@ class rpc_create {
         if (rpcTimeout) {
             timeoutUtil.addRpcTimeTimeout(rpcTimeout);
         }
-        timeoutUtil.sendTo(sid, rpcTimeout, buffEnd);
+        timeoutUtil.sendTo(sid, rpcTimeout, buffEnd, !!cmd.isSys);
         return promise;
     }
 }
@@ -507,14 +507,15 @@ class RpcTimeoutUtil {
         }
     }
 
-    sendTo(sid: string, rpcTimeout: RpcTimeoutInfo | null, buf: { head: Buffer; msg: Buffer }) {
+    sendTo(sid: string, rpcTimeout: RpcTimeoutInfo | null, buf: { head: Buffer; msg: Buffer }, immediate = false) {
         let socket = app.rpcPool.getSocket(sid);
         if (socket) {
-            socket.send(buf.head, buf.msg);
+            // 系统 RPC 和同一连接上排在它前面的消息一起发出，保持发送顺序。
+            socket.send(buf.head, buf.msg, undefined, immediate);
             return;
         }
         // 注意：这里超时时间需要更短，以防连接后发送出去来不及等待返回。同时在检测超时的时候，需要早于 rpcRequestBySeconds 检测
-        this.msgCacheList.push({ sid: sid, rpcTimeout: rpcTimeout, buf: buf, time: this.outTime - 3 });
+        this.msgCacheList.push({ sid, rpcTimeout, buf, immediate, time: this.outTime - 3 });
         this.nowCacheSize += buf.head.length + buf.msg.length;
         this.checkMsgCacheCountSize();
     }
@@ -545,7 +546,7 @@ class RpcTimeoutUtil {
         this.msgCacheList.length = writeIdx; // 截断
 
         for (let one of sendList) {
-            this.sendTo(sid, one.rpcTimeout, one.buf);
+            this.sendTo(sid, one.rpcTimeout, one.buf, one.immediate);
         }
     }
 
@@ -666,5 +667,6 @@ interface IRpcMsgCache {
     sid: string;
     rpcTimeout: RpcTimeoutInfo | null;
     buf: { head: Buffer; msg: Buffer };
+    immediate: boolean;
     time: number; // 超时时间戳
 }

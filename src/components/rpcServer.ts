@@ -217,7 +217,7 @@ class RpcServerSocket {
         this.socket.send(buffer);
     }
 
-    send(data: Buffer, data2?: Buffer, data3?: Buffer) {
+    send(data: Buffer, data2?: Buffer, data3?: Buffer, immediate = false) {
         this.sendArr.push(data);
         this.nowLen += data.length;
 
@@ -231,7 +231,7 @@ class RpcServerSocket {
             this.nowLen += data3.length;
         }
 
-        if (this.nowLen > this.maxLen) {
+        if (immediate || this.nowLen > this.maxLen) {
             this.sendInterval();
         }
     }

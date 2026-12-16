@@ -421,7 +421,7 @@ export interface I_rpcConfig {
      */
     maxLen?: number;
     /**
-     * 消息发送频率（毫秒， 默认 33 毫秒）
+     * RPC 批量发送间隔（毫秒，默认 33）。系统 RPC 的请求、通知和响应会立即发送，并带上同一连接中已排队的消息。
      */
     interval?: number | { default: number; [serverType: string]: number };
     /**
